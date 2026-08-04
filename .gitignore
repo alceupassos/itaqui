@@ -1,0 +1,16 @@
+.DS_Store
+.env
+.env.*
+.env2
+
+# Next.js app
+cockpit-itaqui/node_modules/
+cockpit-itaqui/.next/
+cockpit-itaqui/out/
+cockpit-itaqui/.env.local
+cockpit-itaqui/*.tsbuildinfo
+cockpit-itaqui/next-env.d.ts
+
+# Local editor / agent config
+cockpit-itaqui/.claude/settings.local.json
+cockpit-itaqui/.impeccable/config.local.json
