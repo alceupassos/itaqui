@@ -8,7 +8,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "auth:new-user": "node scripts/new-user.mjs",
+    "auth:doctor": "node scripts/auth-doctor.mjs"
   },
   "dependencies": {
     "@floating-ui/react": "^0.27.20",

@@ -9,6 +9,7 @@ import { Emblem } from "@/components/ui/Emblem";
 import { Logo } from "./Logo";
 import { CommandPalette } from "./CommandPalette";
 import { LiveTicker } from "./LiveTicker";
+import { ThemeToggle } from "./ThemeToggle";
 import { ScopeProvider, useScope, type Period } from "./ScopeContext";
 import {
   IconGrid, IconChart, IconUsers, IconRefresh, IconWallet, IconOracle,
@@ -87,11 +88,13 @@ function TopBar() {
       </div>
 
       <div className="flex items-center gap-3 shrink-0">
+        <ThemeToggle />
         <CommandPalette />
         <button className="chip w-9 h-9 grid place-items-center text-ink-3 hover:text-gold transition-colors relative" aria-label="Alertas">
           <IconBell />
           <span className="absolute top-1.5 right-1.5 w-[6px] h-[6px] rounded-full bg-gold pulse-dot" />
         </button>
+        <LogoutButton />
         <div className="hidden md:flex items-center gap-3 pl-3 border-l border-line">
           <div className="w-9 h-9 rounded-full grid place-items-center text-[12px] font-semibold"
             style={{ background: "linear-gradient(150deg,#F2E0BC,#A87F3F)", color: "#1B140A" }}>
@@ -104,6 +107,27 @@ function TopBar() {
         </div>
       </div>
     </header>
+  );
+}
+
+function LogoutButton() {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      onClick={async () => {
+        if (busy) return;
+        setBusy(true);
+        await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+        window.location.href = "/login";
+      }}
+      title="Encerrar sessão"
+      aria-label="Encerrar sessão"
+      className="chip w-9 h-9 grid place-items-center text-ink-3 hover:text-down transition-colors"
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M15 17l5-5-5-5" /><path d="M20 12H9" /><path d="M12 20H6a2 2 0 01-2-2V6a2 2 0 012-2h6" />
+      </svg>
+    </button>
   );
 }
 
@@ -239,6 +263,11 @@ export function PageFrame({ title, subtitle, children }: { title: string; subtit
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const path = usePathname();
+
+  // A tela de login tem moldura própria — não carrega shell nem dataset.
+  if (path === "/login") return <>{children}</>;
+
   return (
     <ScopeProvider>
       <div className="app-bg" />

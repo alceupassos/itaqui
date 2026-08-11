@@ -60,7 +60,7 @@ export function ForecastChart({
           const y = padT + (ih / 4) * i;
           return (
             <g key={i}>
-              <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="rgba(255,255,255,0.045)" strokeDasharray="2 6" />
+              <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="var(--grid)" strokeDasharray="2 6" />
               <text x={padL - 8} y={y + 3.5} textAnchor="end" className="fill-ink-4" style={{ fontSize: 9 }}>
                 {fmtCompact(max - (max / 4) * i)}
               </text>
@@ -86,9 +86,9 @@ export function ForecastChart({
         </text>
 
         {[...history, ...forecast].map((v, i) =>
-          i === hover ? <circle key={i} cx={xAt(i)} cy={yAt(v)} r="4.5" fill="#0A100D" stroke={color} strokeWidth="2" /> : null
+          i === hover ? <circle key={i} cx={xAt(i)} cy={yAt(v)} r="4.5" fill="var(--surf-e)" stroke={color} strokeWidth="2" /> : null
         )}
-        {hover !== null && <line x1={xAt(hover)} y1={padT} x2={xAt(hover)} y2={padT + ih} stroke="rgba(255,255,255,0.18)" />}
+        {hover !== null && <line x1={xAt(hover)} y1={padT} x2={xAt(hover)} y2={padT + ih} stroke="var(--grid-strong)" />}
 
         {labels.map((l, i) => {
           const step = Math.ceil(n / 15);

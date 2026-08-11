@@ -63,7 +63,7 @@ export function AreaTrend({
           const y = padT + (ih / 4) * i;
           return (
             <g key={i}>
-              <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="rgba(255,255,255,0.045)" strokeDasharray="2 6" />
+              <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="var(--grid)" strokeDasharray="2 6" />
               <text x={padL - 8} y={y + 3.5} textAnchor="end" className="fill-ink-4" style={{ fontSize: 9 }}>
                 {formatter(max - (max / 4) * i)}
               </text>
@@ -109,10 +109,10 @@ export function AreaTrend({
 
         {active !== null && (
           <>
-            <line x1={xAt(active)} y1={padT} x2={xAt(active)} y2={padT + ih} stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
+            <line x1={xAt(active)} y1={padT} x2={xAt(active)} y2={padT + ih} stroke="var(--grid-strong)" strokeWidth="1" />
             {series.map((s, si) => (
               <circle key={si} cx={xAt(active)} cy={yAt(s.data[active] ?? 0)} r="4"
-                fill="#0A100D" stroke={s.color} strokeWidth="2" />
+                fill="var(--surf-e)" stroke={s.color} strokeWidth="2" />
             ))}
           </>
         )}

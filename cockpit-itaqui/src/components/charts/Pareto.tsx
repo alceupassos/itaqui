@@ -36,7 +36,7 @@ export function ParetoChart({
 
         {[0, 25, 50, 75, 100].map((p) => (
           <g key={p}>
-            <line x1={padL} y1={yCum(p)} x2={W - padR} y2={yCum(p)} stroke="rgba(255,255,255,0.04)" strokeDasharray="2 6" />
+            <line x1={padL} y1={yCum(p)} x2={W - padR} y2={yCum(p)} stroke="var(--grid)" strokeDasharray="2 6" />
             <text x={W - padR + 6} y={yCum(p) + 3.5} className="fill-ink-4" style={{ fontSize: 9 }}>{p}%</text>
           </g>
         ))}

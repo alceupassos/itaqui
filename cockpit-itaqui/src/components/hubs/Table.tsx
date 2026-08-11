@@ -24,7 +24,7 @@ export function DataTable<T>({
                 className={`text-[9.5px] font-semibold uppercase tracking-[0.16em] text-ink-3 pb-2.5 pt-1 whitespace-nowrap ${
                   c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : "text-left"
                 }`}
-                style={{ width: c.width, background: "linear-gradient(180deg,#0C1310 70%, transparent)" }}
+                style={{ width: c.width, background: "linear-gradient(180deg, var(--fade) 70%, transparent)" }}
               >
                 {c.head}
               </th>

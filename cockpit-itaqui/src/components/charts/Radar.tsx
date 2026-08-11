@@ -31,12 +31,12 @@ export function RadarChart({
           key={lvl}
           points={axes.map((_, i) => pt(i, lvl).join(",")).join(" ")}
           fill="none"
-          stroke="rgba(255,255,255,0.055)"
+          stroke="var(--grid)"
           strokeWidth="1"
         />
       ))}
       {axes.map((_, i) => (
-        <line key={i} x1={cx} y1={cy} x2={pt(i, 100)[0]} y2={pt(i, 100)[1]} stroke="rgba(255,255,255,0.05)" />
+        <line key={i} x1={cx} y1={cy} x2={pt(i, 100)[0]} y2={pt(i, 100)[1]} stroke="var(--grid)" />
       ))}
 
       {series.map((s, si) => (

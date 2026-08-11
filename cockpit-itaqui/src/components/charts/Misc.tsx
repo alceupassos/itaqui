@@ -79,7 +79,7 @@ export function Waterfall({
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible" style={{ height: H }} preserveAspectRatio="none">
       {[0, 1, 2, 3].map((i) => (
         <line key={i} x1={padL} y1={padT + (ih / 3) * i} x2={W - 10} y2={padT + (ih / 3) * i}
-          stroke="rgba(255,255,255,0.04)" strokeDasharray="2 6" />
+          stroke="var(--grid)" strokeDasharray="2 6" />
       ))}
       {bars.map((b, i) => {
         const top = yAt(Math.max(b.start, b.end));
@@ -90,7 +90,7 @@ export function Waterfall({
           <g key={i}>
             {i > 0 && (
               <line x1={padL + slot * (i - 1) + (slot + bw) / 2} y1={yAt(bars[i - 1].end)}
-                x2={x} y2={yAt(bars[i - 1].end)} stroke="rgba(255,255,255,0.14)" strokeDasharray="3 3" />
+                x2={x} y2={yAt(bars[i - 1].end)} stroke="var(--grid-strong)" strokeDasharray="3 3" />
             )}
             <rect x={x} y={top} width={bw} height={h} rx="3"
               fill={`${c}${b.type === "base" || b.type === "total" ? "" : "cc"}`}
@@ -128,7 +128,7 @@ export function Gauge({
   return (
     <div className="relative" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-[135deg]">
-        <circle cx={cx} cy={cy} r={r} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="9"
+        <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--grid-strong)" strokeWidth="9"
           strokeDasharray={`${arc} ${c}`} strokeLinecap="round" />
         {thresholds?.map((t, i) => (
           <circle key={i} cx={cx} cy={cy} r={r} fill="none" stroke={t.color} strokeWidth="9" opacity="0.16"
@@ -339,14 +339,14 @@ export function Quadrant({
   return (
     <div className="relative w-full" style={{ height: H }}>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-full overflow-visible">
-        <line x1={xAt(xMid)} y1={20} x2={xAt(xMid)} y2={H - pad} stroke="rgba(255,255,255,0.08)" strokeDasharray="4 5" />
-        <line x1={pad} y1={yAt(yMid)} x2={W - 20} y2={yAt(yMid)} stroke="rgba(255,255,255,0.08)" strokeDasharray="4 5" />
+        <line x1={xAt(xMid)} y1={20} x2={xAt(xMid)} y2={H - pad} stroke="var(--grid-strong)" strokeDasharray="4 5" />
+        <line x1={pad} y1={yAt(yMid)} x2={W - 20} y2={yAt(yMid)} stroke="var(--grid-strong)" strokeDasharray="4 5" />
         <text x={W - 24} y={yAt(yMid) - 8} textAnchor="end" className="fill-ink-4" style={{ fontSize: 8.5, letterSpacing: "0.16em" }}>ESTRELA</text>
         <text x={pad + 4} y={yAt(yMid) - 8} className="fill-ink-4" style={{ fontSize: 8.5, letterSpacing: "0.16em" }}>ALAVANCA</text>
         <text x={W - 24} y={H - pad - 8} textAnchor="end" className="fill-ink-4" style={{ fontSize: 8.5, letterSpacing: "0.16em" }}>REVISAR</text>
         <text x={pad + 4} y={H - pad - 8} className="fill-ink-4" style={{ fontSize: 8.5, letterSpacing: "0.16em" }}>MANTER</text>
-        <line x1={pad} y1={H - pad} x2={W - 20} y2={H - pad} stroke="rgba(255,255,255,0.12)" />
-        <line x1={pad} y1={20} x2={pad} y2={H - pad} stroke="rgba(255,255,255,0.12)" />
+        <line x1={pad} y1={H - pad} x2={W - 20} y2={H - pad} stroke="var(--grid-strong)" />
+        <line x1={pad} y1={20} x2={pad} y2={H - pad} stroke="var(--grid-strong)" />
         <text x={W / 2} y={H - 10} textAnchor="middle" className="fill-ink-3" style={{ fontSize: 9.5, letterSpacing: "0.14em" }}>{xLabel}</text>
         <text x={12} y={H / 2} textAnchor="middle" transform={`rotate(-90 12 ${H / 2})`} className="fill-ink-3" style={{ fontSize: 9.5, letterSpacing: "0.14em" }}>{yLabel}</text>
 

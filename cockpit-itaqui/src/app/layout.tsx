@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AppShell } from "@/components/shell/AppShell";
+import { themeScript } from "@/components/shell/ThemeToggle";
 
 export const metadata: Metadata = {
   title: "Cockpit do CEO · Grupo Itaqui",
@@ -17,7 +18,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" data-theme="dark" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body className="antialiased">
         <AppShell>{children}</AppShell>
       </body>

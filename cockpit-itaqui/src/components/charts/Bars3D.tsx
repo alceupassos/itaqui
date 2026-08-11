@@ -51,7 +51,7 @@ export function Bars3D({
           const v = max - (max / ticks) * i;
           return (
             <g key={i}>
-              <line x1={padL} y1={y} x2={W - 10} y2={y} stroke="rgba(255,255,255,0.045)" strokeDasharray="2 5" />
+              <line x1={padL} y1={y} x2={W - 10} y2={y} stroke="var(--grid)" strokeDasharray="2 5" />
               <text x={padL - 8} y={y + 3.5} textAnchor="end" className="fill-ink-4" style={{ fontSize: 9 }}>
                 {formatter(v)}
               </text>

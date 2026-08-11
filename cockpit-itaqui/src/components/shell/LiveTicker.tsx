@@ -146,11 +146,11 @@ function TickerRow({
       <div className="relative flex-1 overflow-hidden group" style={{ height: 34 }}>
         <div
           className="absolute inset-y-0 left-0 w-10 z-10 pointer-events-none"
-          style={{ background: "linear-gradient(90deg, #0C1310, transparent)" }}
+          style={{ background: "linear-gradient(90deg, var(--fade), transparent)" }}
         />
         <div
           className="absolute inset-y-0 right-0 w-10 z-10 pointer-events-none"
-          style={{ background: "linear-gradient(270deg, #0C1310, transparent)" }}
+          style={{ background: "linear-gradient(270deg, var(--fade), transparent)" }}
         />
         <div
           className="flex items-center gap-6 whitespace-nowrap h-full"
