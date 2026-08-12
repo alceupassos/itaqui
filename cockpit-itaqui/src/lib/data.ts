@@ -6,10 +6,10 @@ import type {
 import { between, gauss, intBetween, pick, rng } from "./seed";
 
 export const UNITS: Unit[] = [
-  { id: "forum", name: "IT Forum", short: "FORUM", nature: "Mídia, dados e eventos", color: "#DBBE86", site: "itforum.com.br", leader: "Diretoria de Mídia & Eventos" },
-  { id: "instituto", name: "Instituto Itaqui", short: "INSTITUTO", nature: "Educação executiva e pesquisa", color: "#7FA9D8", site: "institutoitaqui.com.br", leader: "Diretoria Educacional" },
-  { id: "distrito", name: "Distrito Itaqui", short: "DISTRITO", nature: "Comunidade, real estate e espaços", color: "#8FB43A", site: "distritoitaqui.com.br", leader: "Diretoria de Operações" },
-  { id: "invest", name: "IT Invest", short: "INVEST", nature: "Desenvolvimento e conexão de startups", color: "#35A98A", site: "itinvest.com.br", leader: "Diretoria de Investimentos" },
+  { id: "forum", name: "IT Forum", short: "FORUM", nature: "Mídia, dados e eventos", color: "var(--color-lime)", site: "itforum.com.br", leader: "Diretoria de Mídia & Eventos" },
+  { id: "instituto", name: "Instituto Itaqui", short: "INSTITUTO", nature: "Educação executiva e pesquisa", color: "var(--color-instituto)", site: "institutoitaqui.com.br", leader: "Diretoria Educacional" },
+  { id: "distrito", name: "Distrito Itaqui", short: "DISTRITO", nature: "Comunidade, real estate e espaços", color: "var(--color-distrito)", site: "distritoitaqui.com.br", leader: "Diretoria de Operações" },
+  { id: "invest", name: "IT Invest", short: "INVEST", nature: "Desenvolvimento e conexão de startups", color: "var(--color-invest)", site: "itinvest.com.br", leader: "Diretoria de Investimentos" },
 ];
 
 export const UNIT_MAP: Record<UnitId, Unit> = Object.fromEntries(UNITS.map((u) => [u.id, u])) as Record<UnitId, Unit>;
@@ -133,6 +133,23 @@ function buildDataset(): Dataset {
   const clientMap = new Map(clients.map((c) => [c.id, c]));
 
   // ---------- fatos mensais ----------
+
+  /**
+   * Quantiza em centavos antes de o número entrar no dataset.
+   *
+   * Math.pow, Math.log e Math.cos são "implementation-defined" no ECMAScript:
+   * o padrão não exige arredondamento correto, então o V8 do Node e o do
+   * navegador podem divergir no último bit. O dataset é gerado nos dois lados
+   * (getDataset roda em componente cliente), essa diferença de 1e-9 atravessa o
+   * motor analítico e reaparece como coordenada de SVG com o último dígito
+   * diferente — que é exatamente o que o React acusa como erro de hidratação.
+   *
+   * Cortando na casa do centavo, os dois lados passam a partir do mesmo número.
+   * Daí para frente só há +, -, * e /, que o IEEE 754 obriga a serem exatos —
+   * então todo o resto do cockpit fica determinístico de graça.
+   */
+  const q = (n: number) => Math.round(n * 100) / 100;
+
   const facts: MonthlyFact[] = [];
   for (let m = 0; m < MONTHS; m++) {
     const cal = m % 12;
@@ -155,14 +172,14 @@ function buildDataset(): Dataset {
           month: m,
           unit: u.id,
           productId: p.id,
-          revenue,
-          recurring,
-          budget,
-          directCost: revenue * p.directCostRate * (1 + gauss(r, 0.06)),
-          indirectCost: revenue * p.allocRate * 3.15 * (1 + gauss(r, 0.04)),
-          variableCost: revenue * p.commissionRate,
-          discounts: listGross - revenue,
-          courtesies: revenue * between(r, 0.005, 0.043),
+          revenue: q(revenue),
+          recurring: q(recurring),
+          budget: q(budget),
+          directCost: q(revenue * p.directCostRate * (1 + gauss(r, 0.06))),
+          indirectCost: q(revenue * p.allocRate * 3.15 * (1 + gauss(r, 0.04))),
+          variableCost: q(revenue * p.commissionRate),
+          discounts: q(listGross - revenue),
+          courtesies: q(revenue * between(r, 0.005, 0.043)),
           units: Math.max(1, Math.round(revenue / (p.listPrice / between(r, 3.2, 9)))),
         });
       }
@@ -203,17 +220,17 @@ function buildDataset(): Dataset {
           unit: u,
           productId: p.id,
           kind: p.kind,
-          listValue,
-          value,
-          discountPct,
-          courtesyCost: value * between(r, 0.004, 0.052),
+          listValue: q(listValue),
+          value: q(value),
+          discountPct: q(discountPct),
+          courtesyCost: q(value * between(r, 0.004, 0.052)),
           startMonth: start,
           endMonth: end,
           owner: pick(r, OWNERS),
           stage,
           outcome,
-          priorValue,
-          renewalProb: prob,
+          priorValue: q(priorValue),
+          renewalProb: q(prob),
           negotiationStartedDaysBefore: stage === "Não iniciado" ? null : Math.round(between(r, 12, 145)),
           cycleDays: stage === "Assinado" ? Math.round(between(r, 14, 118)) : null,
           channel: pick(r, CHANNELS),
@@ -343,7 +360,7 @@ function buildDataset(): Dataset {
       id: `IN${String(i + 1).padStart(3, "0")}`,
       unit, name, type, month,
       contracted, realized, plannedCost,
-      actualCost: plannedCost * between(r, 0.9, 1.24),
+      actualCost: q(plannedCost * between(r, 0.9, 1.24)),
       capacity: Math.round(between(r, 80, 900)),
       occupancy: between(r, 0.52, 0.99),
       breakEvenRevenue: plannedCost * between(r, 1.02, 1.18),

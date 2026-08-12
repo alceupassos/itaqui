@@ -3,16 +3,17 @@
 import { useCallback, type CSSProperties, type ReactNode } from "react";
 
 export function Surface({
-  children, className = "", gold = false, hover = true, delay = 0, style, as: _as,
+  children, className = "", lime = false, hover = true, delay = 0, style, as: _as, ...rest
 }: {
   children: ReactNode;
   className?: string;
-  gold?: boolean;
+  lime?: boolean;
   hover?: boolean;
   delay?: number;
   style?: CSSProperties;
   as?: never;
-}) {
+  /** repassa `data-help` para o modo explicativo — o card inteiro vira o alvo */
+} & Record<`data-${string}`, string | undefined>) {
   const onMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     const r = el.getBoundingClientRect();
@@ -22,8 +23,9 @@ export function Surface({
 
   return (
     <div
+      {...rest}
       onMouseMove={hover ? onMove : undefined}
-      className={`surface ${gold ? "surface-gold" : ""} ${hover ? "surface-hover" : ""} animate-rise ${className}`}
+      className={`surface ${lime ? "surface-lime" : ""} ${hover ? "surface-hover" : ""} animate-rise ${className}`}
       style={{ animationDelay: `${delay}ms`, ...style }}
     >
       {children}

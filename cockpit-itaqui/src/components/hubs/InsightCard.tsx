@@ -7,11 +7,11 @@ import { Surface } from "../ui/Surface";
 import { Badge, Dot } from "../ui/Bits";
 import { IconArrow } from "../shell/Icons";
 
-const SEV: Record<Severity, { label: string; color: string; tone: "down" | "warn" | "gold" | "up" }> = {
-  critico: { label: "Crítico", color: "#D9765F", tone: "down" },
-  atencao: { label: "Atenção", color: "#D9A441", tone: "warn" },
-  oportunidade: { label: "Oportunidade", color: "#DBBE86", tone: "gold" },
-  positivo: { label: "Positivo", color: "#8FB43A", tone: "up" },
+const SEV: Record<Severity, { label: string; color: string; tone: "down" | "warn" | "lime" | "up" }> = {
+  critico: { label: "Crítico", color: "var(--color-down)", tone: "down" },
+  atencao: { label: "Atenção", color: "var(--color-warn)", tone: "warn" },
+  oportunidade: { label: "Oportunidade", color: "var(--color-lime)", tone: "lime" },
+  positivo: { label: "Positivo", color: "var(--color-up)", tone: "up" },
 };
 
 export function InsightCard({ insight, delay = 0 }: { insight: Insight; delay?: number }) {
@@ -50,7 +50,7 @@ export function InsightCard({ insight, delay = 0 }: { insight: Insight; delay?: 
       )}
 
       <div className="mt-4 pt-4 border-t border-line">
-        <div className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-gold/75 mb-1.5">Ação recomendada</div>
+        <div className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-lime/75 mb-1.5">Ação recomendada</div>
         <p className="text-[12px] text-ink leading-relaxed">{insight.action}</p>
         <div className="mt-3 flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3 text-[10px] text-ink-3 uppercase tracking-[0.12em]">
@@ -62,7 +62,7 @@ export function InsightCard({ insight, delay = 0 }: { insight: Insight; delay?: 
           </div>
           <button
             onClick={() => setOpen((v) => !v)}
-            className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-gold/85 hover:text-gold flex items-center gap-1.5 transition-colors"
+            className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-lime/85 hover:text-lime flex items-center gap-1.5 transition-colors"
           >
             {open ? "Ocultar" : "Evidências"}
             <IconArrow />
@@ -79,7 +79,7 @@ export function AlertRow({ alert }: { alert: Alert }) {
     <div className="flex items-start gap-3 py-3 border-b border-line last:border-0 group">
       <span className="mt-[6px]"><Dot color={sev.color} pulse={alert.severity === "critico"} /></span>
       <div className="min-w-0 flex-1">
-        <div className="text-[12.5px] font-medium text-ink truncate group-hover:text-gold transition-colors">{alert.title}</div>
+        <div className="text-[12.5px] font-medium text-ink truncate group-hover:text-lime transition-colors">{alert.title}</div>
         <div className="text-[11px] text-ink-3 mt-1 leading-relaxed">{alert.detail}</div>
       </div>
       <div className="text-right shrink-0">

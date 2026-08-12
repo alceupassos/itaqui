@@ -6,21 +6,24 @@ import { useEffect, useState } from "react";
 import { UNITS } from "@/lib/data";
 import { useScope } from "./ScopeContext";
 import { SCOPES } from "@/lib/analytics";
+import { HUBS, hrefFor } from "@/lib/nav";
 
-const PAGES = [
-  { href: "/", label: "Visão CEO", hint: "consolidado do grupo" },
-  { href: "/receita", label: "Receita & Rentabilidade", hint: "margem, produtos, orçado" },
-  { href: "/clientes", label: "Clientes & Concentração", hint: "Pareto, cross-sell" },
-  { href: "/renovacoes", label: "Renovações & Churn", hint: "agenda, NRR, risco" },
-  { href: "/caixa", label: "Caixa & Inadimplência", hint: "aging, cobrança, DSO" },
-  { href: "/oraculo", label: "Oráculo", hint: "perguntas e cenários" },
-  { href: "/metodologia", label: "Metodologia & Governança", hint: "fórmulas, definições, acessos" },
-];
+/** Complemento de cada assunto — o rótulo vem de HUBS, fonte única. */
+const HINT: Record<string, string> = {
+  visao: "consolidado, caixa do mês e prioridades",
+  receita: "margem, produtos, orçado",
+  clientes: "Pareto, cross-sell",
+  renovacoes: "agenda, NRR, risco",
+  caixa: "aging, cobrança, DSO, 13 semanas",
+  oraculo: "perguntas e cenários",
+  metodologia: "fórmulas, definições, acessos",
+};
 
-export function CommandPalette() {
+export function CommandPalette({ wide = false }: { wide?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
-  const { setScope } = useScope();
+  const { setScope, scope, hub } = useScope();
+  const unit = scope === "grupo" ? null : scope;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -40,13 +43,20 @@ export function CommandPalette() {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="chip px-3 py-2 flex items-center gap-2.5 text-[11px] text-ink-3 hover:text-gold hover:border-gold/35 transition-colors"
+        className={
+          wide
+            ? "chip w-full max-w-[420px] px-4 py-2.5 flex items-center gap-3 text-[12px] text-ink-3 hover:text-lime hover:border-lime/35 transition-colors"
+            : "chip px-3 py-2 flex items-center gap-2.5 text-[11px] text-ink-3 hover:text-lime hover:border-lime/35 transition-colors"
+        }
         aria-label="Abrir busca de comandos"
+        data-help="Busca de comandos|Atalho ⌘K. Vai direto a qualquer assunto, unidade ou cliente sem passar pelo menu. Escolher um assunto preserva a unidade em foco, e escolher uma unidade preserva o assunto — a busca segue a mesma regra da navegação."
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+        <svg width={wide ? 15 : 14} height={wide ? 15 : 14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
           <circle cx="11" cy="11" r="6.4" /><path d="M20 20l-3.6-3.6" />
         </svg>
-        <span className="hidden md:inline">Buscar</span>
+        <span className={wide ? "flex-1 text-left" : "hidden md:inline"}>
+          {wide ? "Buscar assunto, unidade ou cliente" : "Buscar"}
+        </span>
         <kbd className="hidden md:inline text-[9px] px-1.5 py-0.5 rounded border border-line text-ink-4">⌘K</kbd>
       </button>
 
@@ -57,7 +67,7 @@ export function CommandPalette() {
           <div className="brief-panel w-full max-w-[560px]" onClick={(e) => e.stopPropagation()}>
             <Command className="surface overflow-hidden" label="Comandos do cockpit">
               <div className="flex items-center gap-3 px-4 py-3.5 border-b border-line">
-                <span className="text-gold/70 text-[13px]">›</span>
+                <span className="text-lime/70 text-[13px]">›</span>
                 <Command.Input
                   autoFocus
                   placeholder="Ir para um hub, trocar de unidade, abrir o Oráculo…"
@@ -68,32 +78,30 @@ export function CommandPalette() {
               <Command.List className="max-h-[380px] overflow-auto p-2">
                 <Command.Empty className="px-3 py-6 text-[12px] text-ink-3 text-center">Nada encontrado.</Command.Empty>
 
-                <Command.Group heading="Hubs">
-                  {PAGES.map((p) => (
-                    <Command.Item key={p.href} value={`${p.label} ${p.hint}`} onSelect={() => go(p.href)}
+                {/* trocar de assunto preserva a unidade em foco */}
+                <Command.Group heading={unit ? `Assuntos · ${SCOPES.find((s) => s.id === scope)!.label}` : "Assuntos · Grupo Itaqui"}>
+                  {HUBS.map((h) => (
+                    <Command.Item key={h.id} value={`${h.label} ${HINT[h.id] ?? ""}`} onSelect={() => go(hrefFor(h, unit))}
                       className="px-3 py-2.5 rounded-[10px] text-[12.5px] text-ink-2 cursor-pointer flex items-center justify-between gap-3 data-[selected=true]:bg-white/[0.06] data-[selected=true]:text-ink">
-                      <span>{p.label}</span><span className="text-[10px] text-ink-4">{p.hint}</span>
+                      <span>{h.label}</span><span className="text-[10px] text-ink-4">{HINT[h.id]}</span>
                     </Command.Item>
                   ))}
                 </Command.Group>
 
-                <Command.Group heading="Unidades">
+                {/* trocar de unidade preserva o assunto em foco */}
+                <Command.Group heading={`Unidades · ${hub.short}`}>
+                  <Command.Item value="unidade grupo itaqui consolidado" onSelect={() => { setScope("grupo"); setOpen(false); }}
+                    className="px-3 py-2.5 rounded-[10px] text-[12.5px] text-ink-2 cursor-pointer flex items-center gap-2.5 data-[selected=true]:bg-white/[0.06] data-[selected=true]:text-ink">
+                    <span className="w-[7px] h-[7px] rounded-full" style={{ background: "var(--color-lime)" }} />
+                    Grupo Itaqui
+                    <span className="ml-auto text-[10px] text-ink-4">consolidado das quatro unidades</span>
+                  </Command.Item>
                   {UNITS.map((u) => (
-                    <Command.Item key={u.id} value={`unidade ${u.name} ${u.nature}`} onSelect={() => go(`/unidade/${u.id}`)}
+                    <Command.Item key={u.id} value={`unidade ${u.name} ${u.nature}`} onSelect={() => { setScope(u.id); setOpen(false); }}
                       className="px-3 py-2.5 rounded-[10px] text-[12.5px] text-ink-2 cursor-pointer flex items-center gap-2.5 data-[selected=true]:bg-white/[0.06] data-[selected=true]:text-ink">
                       <span className="w-[7px] h-[7px] rounded-full" style={{ background: u.color }} />
                       {u.name}
                       <span className="ml-auto text-[10px] text-ink-4">{u.nature}</span>
-                    </Command.Item>
-                  ))}
-                </Command.Group>
-
-                <Command.Group heading="Escopo de análise">
-                  {SCOPES.map((s) => (
-                    <Command.Item key={s.id} value={`escopo ${s.label}`} onSelect={() => { setScope(s.id); setOpen(false); }}
-                      className="px-3 py-2.5 rounded-[10px] text-[12.5px] text-ink-2 cursor-pointer flex items-center gap-2.5 data-[selected=true]:bg-white/[0.06] data-[selected=true]:text-ink">
-                      <span className="w-[7px] h-[7px] rounded-full" style={{ background: s.color }} />
-                      Filtrar por {s.label}
                     </Command.Item>
                   ))}
                 </Command.Group>

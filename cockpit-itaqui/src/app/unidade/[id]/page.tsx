@@ -25,6 +25,7 @@ import { UnitMark } from "@/components/shell/Marks";
 import { fmtCompact, fmtPctAbs } from "@/lib/format";
 import { IconSpark, IconTrend, IconShield, IconTarget, IconClock } from "@/components/shell/Icons";
 import type { UnitId } from "@/lib/types";
+import { alpha } from "@/lib/theme";
 
 const VALID: UnitId[] = ["forum", "instituto", "distrito", "invest"];
 
@@ -47,27 +48,27 @@ function useLiveTick(intervalMs = 20_000) {
 }
 
 function UnidadeView({ unit }: { unit: UnitId }) {
-  const { dataset: d } = useScope();
+  const { dataset: d, win } = useScope();
   const m = d.currentMonth;
   const u = UNIT_MAP[unit];
   const color = u.color;
   const { tick, age } = useLiveTick(20_000);
 
-  const dossier = useMemo(() => buildDossier(d, unit), [d, unit]);
-  const kpi = useMemo(() => headline(d, unit), [d, unit]);
+  const dossier = useMemo(() => buildDossier(d, unit, win), [d, unit, win]);
+  const kpi = useMemo(() => headline(d, unit, win), [d, unit, win]);
   const rev = useMemo(() => monthlyRevenue(d, unit), [d, unit]);
   const bud = useMemo(() => monthlyBudget(d, unit), [d, unit]);
   const look = useMemo(() => revenueOutlook(d, unit, 6), [d, unit]);
-  const rr = useMemo(() => renewalStats(d, unit), [d, unit]);
-  const ch = useMemo(() => churnStats(d, unit), [d, unit]);
-  const ar = useMemo(() => arStats(d, unit), [d, unit]);
-  const con = useMemo(() => concentration(d, unit), [d, unit]);
-  const prods = useMemo(() => productTable(d, unit), [d, unit]);
+  const rr = useMemo(() => renewalStats(d, unit, win), [d, unit, win]);
+  const ch = useMemo(() => churnStats(d, unit, win), [d, unit, win]);
+  const ar = useMemo(() => arStats(d, unit, win), [d, unit, win]);
+  const con = useMemo(() => concentration(d, unit, win), [d, unit, win]);
+  const prods = useMemo(() => productTable(d, unit, win), [d, unit, win]);
   const insights = useMemo(() => generateInsights(d, unit), [d, unit]);
   const alerts = useMemo(() => generateAlerts(d, unit), [d, unit]);
   const inis = useMemo(() => d.initiatives.filter((i) => i.unit === unit), [d, unit]);
 
-  const rev12 = sumRange(rev, m - 11, m);
+  const rev12 = sumRange(rev, win.from, win.to);
   const labels12 = d.months.slice(m - 11, m + 1);
 
   // pequena oscilação determinística por tick para refletir recomputação ao vivo
@@ -77,7 +78,7 @@ function UnidadeView({ unit }: { unit: UnitId }) {
     const map = new Map<string, number>();
     for (const p of prods) map.set(p.line, (map.get(p.line) ?? 0) + p.revenue12);
     return [...map.entries()].map(([label, value], i) => ({
-      label, value, color: [color, "#8FB43A", "#7FA9D8", "#DBBE86", "#35A98A", "#A87F3F"][i % 6],
+      label, value, color: [color, "var(--color-up)", "var(--color-instituto)", "var(--color-lime)", "var(--color-invest)", "#7FA524"][i % 6],
     })).sort((a, b) => b.value - a.value);
   }, [prods, color]);
 
@@ -96,9 +97,10 @@ function UnidadeView({ unit }: { unit: UnitId }) {
       subtitle={dossier.thesis}
     >
       {/* faixa de identidade + live */}
-      <Surface delay={0} className="p-5 mb-4 relative overflow-hidden">
+      <Surface
+          data-help="Dossiê da unidade|A abertura da empresa: o que ela faz, como gera receita e quais são os indicadores que definem se ela vai bem. Cada unidade tem uma lógica econômica diferente." delay={0} className="p-5 mb-4 relative overflow-hidden">
         <div className="absolute inset-0 pointer-events-none"
-          style={{ background: `radial-gradient(620px 200px at 8% 0%, ${color}1A, transparent 68%)` }} />
+          style={{ background: `radial-gradient(620px 200px at 8% 0%, ${alpha(color, 10)}, transparent 68%)` }} />
         <div className="relative flex flex-wrap items-center justify-between gap-5">
           <div className="flex items-center gap-4 min-w-0">
             <Emblem unit={unit} size={54} color={color} />
@@ -114,7 +116,7 @@ function UnidadeView({ unit }: { unit: UnitId }) {
               <span className="uppercase tracking-[0.16em] text-ink-3">Análise preditiva ativa</span>
               <span className="tnum text-ink-2">atualizado há {age}s</span>
             </span>
-            <Badge tone="gold" size="xs">confiança do modelo {Math.round(look.confidence)}%</Badge>
+            <Badge tone="lime" size="xs">confiança do modelo {Math.round(look.confidence)}%</Badge>
           </div>
         </div>
         <div className="relative mt-4 pt-4 border-t border-line flex flex-wrap gap-x-8 gap-y-2">
@@ -135,7 +137,7 @@ function UnidadeView({ unit }: { unit: UnitId }) {
             label={f.label}
             value={f.value}
             series={f.series}
-            color={f.tone === "up" ? "#8FB43A" : f.tone === "warn" ? "#D9A441" : color}
+            color={f.tone === "up" ? "var(--color-up)" : f.tone === "warn" ? "var(--color-warn)" : color}
             hint={f.hint}
             delay={i * 45}
           />
@@ -144,7 +146,8 @@ function UnidadeView({ unit }: { unit: UnitId }) {
 
       {/* sinais preditivos ao vivo */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-4">
-        <Surface delay={60} className="xl:col-span-5 p-6">
+        <Surface
+          data-help="Leitura preditiva|Projeção e sinais de risco desta unidade, recalculados pelo motor local a cada mudança de filtro. Não há chamada externa: os números saem do mesmo dataset da tela." delay={60} className="xl:col-span-5 p-6">
           <PanelHeader
             eyebrow="Recalculado continuamente pelo motor local"
             title="Sinais preditivos"
@@ -153,7 +156,7 @@ function UnidadeView({ unit }: { unit: UnitId }) {
           <div className="space-y-3">
             {dossier.signals.map((s, i) => {
               const delta = ((jitter(s.projected, i) - s.now) / (s.now || 1)) * 100;
-              const tone = s.direction === "up" ? "#8FB43A" : s.direction === "down" ? "#D9765F" : "#DBBE86";
+              const tone = s.direction === "up" ? "var(--color-up)" : s.direction === "down" ? "var(--color-down)" : "var(--color-lime)";
               return (
                 <div key={s.label} className="inset-well p-4">
                   <div className="flex items-start justify-between gap-3 mb-2.5">
@@ -181,11 +184,12 @@ function UnidadeView({ unit }: { unit: UnitId }) {
           </div>
         </Surface>
 
-        <Surface delay={100} className="xl:col-span-7 p-6">
+        <Surface
+          data-help="Projeção sazonal|Receita projetada para esta unidade com banda de confiança, a partir de tendência e sazonalidade da própria série. O erro médio no cabeçalho diz o quanto a projeção acertou no passado — é ele que qualifica a leitura." delay={100} className="xl:col-span-7 p-6">
           <PanelHeader
             eyebrow={`Projeção sazonal · erro médio ${fmtPctAbs(look.mape)}`}
             title={`Receita projetada — ${u.short}`}
-            right={<Legend items={[{ label: "Realizado", color }, { label: "Orçado", color: "#7E877C" }]} />}
+            right={<Legend items={[{ label: "Realizado", color }, { label: "Orçado", color: "var(--color-ink-3)" }]} />}
           />
           <ForecastChart
             histLabels={d.months.slice(m - 17, m + 1)}
@@ -201,7 +205,7 @@ function UnidadeView({ unit }: { unit: UnitId }) {
           <div className="mt-4 pt-4 border-t border-line grid grid-cols-2 md:grid-cols-4 gap-4">
             <Stat label="Próximo mês" value={fmtCompact(look.forecast[0])} hint={look.labels[0]} />
             <Stat label="Fechamento do ano" value={fmtCompact(look.yearProjection)} hint={`orçado ${fmtCompact(look.yearBudget)}`} color={color} />
-            <Stat label="Momentum 6m" value={fmtPctAbs(look.momentum)} color={look.momentum >= 0 ? "#8FB43A" : "#D9765F"} />
+            <Stat label="Momentum 6m" value={fmtPctAbs(look.momentum)} color={look.momentum >= 0 ? "var(--color-up)" : "var(--color-down)"} />
             <Stat label="Banda de confiança" value={`${fmtCompact(look.lower[0])} — ${fmtCompact(look.upper[0])}`} />
           </div>
         </Surface>
@@ -209,17 +213,19 @@ function UnidadeView({ unit }: { unit: UnitId }) {
 
       {/* performance + mix + saude */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-4">
-        <Surface delay={140} className="xl:col-span-6 p-6">
+        <Surface
+          data-help="Performance mensal|A trajetória da unidade contra o próprio orçado. É o gráfico que responde se o problema é o mês ou a tendência." delay={140} className="xl:col-span-6 p-6">
           <PanelHeader eyebrow={`${labels12[0]} — ${labels12[labels12.length - 1]}`} title="Performance mensal" right={<Dots />} />
           <Bars3D labels={labels12} values={rev.slice(m - 11, m + 1)} highlightIndex={11} color={color} height={236} />
           <div className="mt-4 pt-4 border-t border-line grid grid-cols-3 gap-4">
             <Stat label="Receita 12m" value={fmtCompact(rev12)} color={color} />
             <Stat label="Média mensal" value={fmtCompact(rev12 / 12)} />
-            <Stat label="vs. orçado" value={fmtPctAbs(kpi.budgetYtdGapPct)} color={kpi.budgetYtdGapPct >= 0 ? "#8FB43A" : "#D9765F"} />
+            <Stat label="vs. orçado" value={fmtPctAbs(kpi.budgetYtdGapPct)} color={kpi.budgetYtdGapPct >= 0 ? "var(--color-up)" : "var(--color-down)"} />
           </div>
         </Surface>
 
-        <Surface delay={180} className="xl:col-span-3 p-6">
+        <Surface
+          data-help="Composição da receita|O mix de produtos desta unidade. Concentração alta significa que a unidade inteira depende de uma linha continuar funcionando." delay={180} className="xl:col-span-3 p-6">
           <PanelHeader eyebrow="Composição da receita" title="Mix por linha" dense right={<Dots />} />
           <div className="flex justify-center mb-4">
             <Donut items={byLine} size={176} center={{ top: fmtCompact(rev12), bottom: "12 meses" }} />
@@ -234,7 +240,8 @@ function UnidadeView({ unit }: { unit: UnitId }) {
           </div>
         </Surface>
 
-        <Surface delay={220} className="xl:col-span-3 p-6">
+        <Surface
+          data-help="Diagnóstico da unidade|Crescimento, margem, retenção, caixa e concentração num só painel. Unidade boa em receita e ruim em caixa é um problema diferente do inverso." delay={220} className="xl:col-span-3 p-6">
           <PanelHeader eyebrow="Diagnóstico multidimensional" title="Saúde da unidade" dense />
           <div className="flex justify-center">
             <RadarChart
@@ -248,11 +255,12 @@ function UnidadeView({ unit }: { unit: UnitId }) {
 
       {/* watchlist + produtos */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-4">
-        <Surface delay={260} className="xl:col-span-4 p-6">
+        <Surface
+          data-help="Gatilhos de atenção|O que nesta unidade passou do limite e merece uma pergunta na próxima reunião de diretoria." delay={260} className="xl:col-span-4 p-6">
           <PanelHeader eyebrow="Gatilhos de atenção do CEO" title="Watchlist da unidade" dense />
           <div className="space-y-2.5">
             {dossier.watchlist.map((w, i) => {
-              const tone = w.severity === "critico" ? "#D9765F" : w.severity === "atencao" ? "#D9A441" : "#8FB43A";
+              const tone = w.severity === "critico" ? "var(--color-down)" : w.severity === "atencao" ? "var(--color-warn)" : "var(--color-up)";
               return (
                 <div key={w.label} className="inset-well px-4 py-3 flex items-center justify-between gap-3">
                   <span className="flex items-center gap-2.5 min-w-0">
@@ -266,15 +274,16 @@ function UnidadeView({ unit }: { unit: UnitId }) {
           </div>
           <div className="mt-5 pt-4 border-t border-line grid grid-cols-2 gap-4">
             <div className="flex flex-col items-center">
-              <Gauge value={Math.max(0, Math.min(100, rr.nrr - 40))} label={fmtPctAbs(rr.nrr)} sub="NRR" color={rr.nrr >= 100 ? "#8FB43A" : "#D9A441"} size={116} />
+              <Gauge value={Math.max(0, Math.min(100, rr.nrr - 40))} label={fmtPctAbs(rr.nrr)} sub="NRR" color={rr.nrr >= 100 ? "var(--color-up)" : "var(--color-warn)"} size={116} />
             </div>
             <div className="flex flex-col items-center">
-              <Gauge value={Math.max(0, 100 - ar.overdueRate * 2.6)} label={fmtPctAbs(ar.overdueRate)} sub="Vencido" color={ar.overdueRate > 15 ? "#D9765F" : color} size={116} />
+              <Gauge value={Math.max(0, 100 - ar.overdueRate * 2.6)} label={fmtPctAbs(ar.overdueRate)} sub="Vencido" color={ar.overdueRate > 15 ? "var(--color-down)" : color} size={116} />
             </div>
           </div>
         </Surface>
 
-        <Surface delay={300} className="xl:col-span-5 p-6">
+        <Surface
+          data-help="Receita, margem e dependência|Os três eixos que determinam se o resultado da unidade é sustentável. Margem boa sustentada por um único cliente não é margem boa." delay={300} className="xl:col-span-5 p-6">
           <PanelHeader eyebrow="Receita, margem e dependência de cliente" title="Produtos da unidade" right={<Dots />} />
           <div className="space-y-2.5 max-h-[420px] overflow-auto -mx-1 px-1">
             {prods.map((p, i) => (
@@ -293,7 +302,7 @@ function UnidadeView({ unit }: { unit: UnitId }) {
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="flex-1"><Meter value={p.grossMarginPct} color={p.grossMarginPct >= 60 ? "#8FB43A" : p.grossMarginPct >= 48 ? "#D9A441" : "#D9765F"} height={4} delay={i * 60} /></div>
+                  <div className="flex-1"><Meter value={p.grossMarginPct} color={p.grossMarginPct >= 60 ? "var(--color-up)" : p.grossMarginPct >= 48 ? "var(--color-warn)" : "var(--color-down)"} height={4} delay={i * 60} /></div>
                   <span className="text-[10px] tnum text-ink-3 shrink-0 w-[110px] text-right">
                     margem {fmtPctAbs(p.grossMarginPct)} · top cliente {fmtPctAbs(p.topClientShare)}
                   </span>
@@ -303,7 +312,8 @@ function UnidadeView({ unit }: { unit: UnitId }) {
           </div>
         </Surface>
 
-        <Surface delay={340} className="xl:col-span-3 p-6">
+        <Surface
+          data-help="Fila operacional|As ações concretas da semana, ordenadas por valor. É a tradução do diagnóstico em coisas que alguém precisa fazer." delay={340} className="xl:col-span-3 p-6">
           <PanelHeader eyebrow="Fila operacional" title="Alertas da unidade" dense
             right={<Badge tone="down" size="xs">{alerts.filter((a) => a.severity === "critico").length}</Badge>} />
           <div className="max-h-[420px] overflow-auto -mx-1 px-1">
@@ -323,7 +333,8 @@ function UnidadeView({ unit }: { unit: UnitId }) {
               const marginPct = (margin / (ini.realized || 1)) * 100;
               const be = (ini.realized / ini.breakEvenRevenue) * 100;
               return (
-                <Surface key={ini.id} delay={i * 55} className="p-5">
+                <Surface
+          data-help="Iniciativa da unidade|Uma frente em andamento nesta empresa, com meta, progresso e responsável." key={ini.id} delay={i * 55} className="p-5">
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div className="min-w-0">
                       <div className="text-[9.5px] font-semibold uppercase tracking-[0.16em] text-ink-3 mb-1.5">{ini.type}</div>
@@ -340,7 +351,7 @@ function UnidadeView({ unit }: { unit: UnitId }) {
                       <div className="flex justify-between text-[10px] uppercase tracking-[0.12em] text-ink-4 mb-1.5">
                         <span>Ponto de equilíbrio</span><span className="tnum">{be.toFixed(0)}%</span>
                       </div>
-                      <Meter value={Math.min(100, be)} color={be >= 100 ? "#8FB43A" : "#D9765F"} height={4} delay={i * 70} />
+                      <Meter value={Math.min(100, be)} color={be >= 100 ? "var(--color-up)" : "var(--color-down)"} height={4} delay={i * 70} />
                     </div>
                     <div>
                       <div className="flex justify-between text-[10px] uppercase tracking-[0.12em] text-ink-4 mb-1.5">
@@ -360,11 +371,12 @@ function UnidadeView({ unit }: { unit: UnitId }) {
       <SectionTitle kicker="Playbook" title={`As três decisões que mais movem ${u.name}`} />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         {dossier.playbook.map((p, i) => (
-          <Surface key={p.title} delay={i * 70} className="p-5 relative overflow-hidden">
+          <Surface
+          data-help="Produto da unidade|Receita, margem e tração de uma linha específica. É onde se vê qual produto sustenta a unidade e qual apenas ocupa a operação." key={p.title} delay={i * 70} className="p-5 relative overflow-hidden">
             <div className="absolute left-0 top-0 bottom-0 w-[3px]" style={{ background: `linear-gradient(180deg, ${color}, transparent)` }} />
             <div className="flex items-center gap-2.5 mb-3">
               <span className="w-7 h-7 rounded-[9px] grid place-items-center text-[9.5px] font-bold shrink-0"
-                style={{ background: `${color}1F`, color, border: `1px solid ${color}3A` }}>
+                style={{ background: `${alpha(color, 12)}`, color, border: `1px solid ${alpha(color, 23)}` }}>
                 {String(i + 1).padStart(2, "0")}
               </span>
               <span className="text-[9.5px] font-semibold uppercase tracking-[0.16em] text-ink-3">{p.horizon}</span>

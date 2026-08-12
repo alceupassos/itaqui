@@ -1,6 +1,7 @@
 "use client";
+import { colorKey } from "@/lib/theme";
 
-export function Sparkline({ data, color = "#DBBE86", height = 42, fill = true }: {
+export function Sparkline({ data, color = "var(--color-lime)", height = 42, fill = true }: {
   data: number[]; color?: string; height?: number; fill?: boolean;
 }) {
   if (!data.length) return null;
@@ -16,7 +17,8 @@ export function Sparkline({ data, color = "#DBBE86", height = 42, fill = true }:
   });
   const path = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
   const area = `${path} L${w},${h} L0,${h} Z`;
-  const id = `sp-${color.replace("#", "")}-${data.length}`;
+  // a cor virou `var(--x)`: parenteses e tracos nao servem como id de SVG
+  const id = `sp-${colorKey(color)}-${data.length}`;
   const last = pts[pts.length - 1];
 
   return (

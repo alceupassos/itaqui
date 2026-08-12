@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { fmtCompact, fmtPctAbs } from "@/lib/format";
+import { alpha } from "@/lib/theme";
 
 /* ---------------------------------------------------------------- barras horizontais */
 
@@ -32,8 +33,8 @@ export function HBars({
               className="h-full rounded-full bar-grow origin-left"
               style={{
                 width: `${(it.value / max) * 100}%`,
-                background: `linear-gradient(90deg, ${(it.color ?? "#DBBE86")}55, ${it.color ?? "#DBBE86"})`,
-                boxShadow: `0 0 10px ${(it.color ?? "#DBBE86")}44`,
+                background: `linear-gradient(90deg, ${alpha((it.color ?? "var(--color-lime)"), 33)}, ${it.color ?? "var(--color-lime)"})`,
+                boxShadow: `0 0 10px ${alpha((it.color ?? "var(--color-lime)"), 27)}`,
                 animationDelay: `${i * 60}ms`,
                 transform: "scaleY(1)",
               }}
@@ -73,7 +74,7 @@ export function Waterfall({
   const bw = Math.min(56, slot * 0.58);
   const yAt = (v: number) => padT + ih - (v / max) * ih;
 
-  const colorOf = (t: string) => (t === "up" ? "#8FB43A" : t === "down" ? "#D9765F" : "#DBBE86");
+  const colorOf = (t: string) => (t === "up" ? "var(--color-up)" : t === "down" ? "var(--color-down)" : "var(--color-lime)");
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible" style={{ height: H }} preserveAspectRatio="none">
@@ -93,10 +94,10 @@ export function Waterfall({
                 x2={x} y2={yAt(bars[i - 1].end)} stroke="var(--grid-strong)" strokeDasharray="3 3" />
             )}
             <rect x={x} y={top} width={bw} height={h} rx="3"
-              fill={`${c}${b.type === "base" || b.type === "total" ? "" : "cc"}`}
+              fill={b.type === "base" || b.type === "total" ? c : alpha(c, 80)}
               opacity={b.type === "base" || b.type === "total" ? 0.9 : 0.85}
               stroke={c} strokeWidth="0.8"
-              className="bar-grow" style={{ animationDelay: `${i * 90}ms`, filter: `drop-shadow(0 6px 14px ${c}44)` }} />
+              className="bar-grow" style={{ animationDelay: `${i * 90}ms`, filter: `drop-shadow(0 6px 14px ${alpha(c, 27)})` }} />
             <text x={x + bw / 2} y={top - 6} textAnchor="middle" className="fill-ink-2" style={{ fontSize: 9.5, fontWeight: 600 }}>
               {b.type === "up" ? "+" : b.type === "down" ? "−" : ""}{formatter(Math.abs(b.value))}
             </text>
@@ -113,7 +114,7 @@ export function Waterfall({
 /* ---------------------------------------------------------------- gauge / radial */
 
 export function Gauge({
-  value, max = 100, label, sub, color = "#DBBE86", size = 150, thresholds,
+  value, max = 100, label, sub, color = "var(--color-lime)", size = 150, thresholds,
 }: {
   value: number; max?: number; label: string; sub?: string; color?: string; size?: number;
   thresholds?: { at: number; color: string }[];
@@ -136,7 +137,7 @@ export function Gauge({
         ))}
         <circle cx={cx} cy={cy} r={r} fill="none" stroke={color} strokeWidth="9"
           strokeDasharray={`${active} ${c}`} strokeLinecap="round"
-          style={{ filter: `drop-shadow(0 0 10px ${color}88)`, transition: "stroke-dasharray 1.2s cubic-bezier(.16,.84,.28,1)" }} />
+          style={{ filter: `drop-shadow(0 0 10px ${alpha(color, 53)})`, transition: "stroke-dasharray 1.2s cubic-bezier(.16,.84,.28,1)" }} />
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>
@@ -174,7 +175,7 @@ export function Donut({
               strokeDasharray={`${len - 2.5} ${c - len + 2.5}`} strokeDashoffset={-offset}
               onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}
               style={{
-                filter: hover === i ? `drop-shadow(0 0 14px ${it.color}aa)` : `drop-shadow(0 2px 6px ${it.color}44)`,
+                filter: hover === i ? `drop-shadow(0 0 14px ${alpha(it.color, 67)})` : `drop-shadow(0 2px 6px ${alpha(it.color, 27)})`,
                 transition: "stroke-width 220ms", cursor: "pointer",
                 opacity: hover === null || hover === i ? 1 : 0.4,
               }} />
@@ -203,7 +204,7 @@ export function Donut({
 /* ---------------------------------------------------------------- heatmap */
 
 export function Heatmap({
-  rows, cols, values, formatter = (v: number) => String(Math.round(v)), colors = ["#DBBE86", "#8FB43A"],
+  rows, cols, values, formatter = (v: number) => String(Math.round(v)), colors = ["var(--color-lime)", "var(--color-up)"],
 }: {
   rows: string[]; cols: string[]; values: number[][];
   formatter?: (v: number) => string; colors?: string[];
@@ -236,10 +237,10 @@ export function Heatmap({
                       style={{
                         height: 46,
                         background: diag
-                          ? `linear-gradient(150deg, ${colors[0]}22, ${colors[0]}08)`
-                          : `linear-gradient(150deg, ${colors[1]}${Math.round(a * 190).toString(16).padStart(2, "0")}, ${colors[1]}12)`,
+                          ? `linear-gradient(150deg, ${alpha(colors[0], 13)}, ${alpha(colors[0], 3)})`
+                          : `linear-gradient(150deg, ${colors[1]}${Math.round(a * 190).toString(16).padStart(2, "0")}, ${alpha(colors[1], 7)})`,
                         border: `1px solid ${diag ? colors[0] + "44" : "rgba(255,255,255,0.06)"}`,
-                        color: a > 0.6 ? "#0C120E" : "#C3C7BB",
+                        color: a > 0.6 ? "#0C120E" : "var(--color-ink-2)",
                         boxShadow: "inset 0 1px 0 rgba(255,255,255,0.08)",
                         animationDelay: `${(ri * cols.length + ci) * 45}ms`,
                       }}
@@ -259,7 +260,7 @@ export function Heatmap({
 
 /* ---------------------------------------------------------------- matriz de pontos */
 
-export function DotMatrix({ pct, color = "#DBBE86", rows = 4, cols = 8 }: { pct: number; color?: string; rows?: number; cols?: number }) {
+export function DotMatrix({ pct, color = "var(--color-lime)", rows = 4, cols = 8 }: { pct: number; color?: string; rows?: number; cols?: number }) {
   const total = rows * cols;
   const on = Math.round((pct / 100) * total);
   return (
@@ -271,7 +272,7 @@ export function DotMatrix({ pct, color = "#DBBE86", rows = 4, cols = 8 }: { pct:
           style={{
             width: 6, height: 6,
             background: i < on ? color : "rgba(255,255,255,0.11)",
-            boxShadow: i < on ? `0 0 8px ${color}99` : undefined,
+            boxShadow: i < on ? `0 0 8px ${alpha(color, 60)}` : undefined,
             animationDelay: `${i * 18}ms`,
           }}
         />
@@ -282,7 +283,7 @@ export function DotMatrix({ pct, color = "#DBBE86", rows = 4, cols = 8 }: { pct:
 
 /* ---------------------------------------------------------------- funil */
 
-export function Funnel({ steps, color = "#DBBE86" }: { steps: { label: string; value: number }[]; color?: string }) {
+export function Funnel({ steps, color = "var(--color-lime)" }: { steps: { label: string; value: number }[]; color?: string }) {
   const max = steps[0]?.value || 1;
   return (
     <div className="space-y-2">
@@ -297,7 +298,7 @@ export function Funnel({ steps, color = "#DBBE86" }: { steps: { label: string; v
                 className="h-full flex items-center justify-end pr-3 bar-grow origin-left"
                 style={{
                   width: `${w}%`,
-                  background: `linear-gradient(90deg, ${color}22, ${color}bb)`,
+                  background: `linear-gradient(90deg, ${alpha(color, 13)}, ${alpha(color, 73)})`,
                   animationDelay: `${i * 110}ms`,
                   borderRadius: 10,
                 }}

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { fmtCompact } from "@/lib/format";
 
 export function ParetoChart({
-  items, height = 300, color = "#DBBE86", limit = 22,
+  items, height = 300, color = "var(--color-lime)", limit = 22,
 }: {
   items: { label: string; value: number; cum: number }[];
   height?: number;
@@ -41,7 +41,7 @@ export function ParetoChart({
           </g>
         ))}
 
-        <line x1={padL} y1={yCum(80)} x2={W - padR} y2={yCum(80)} stroke="#D9A441" strokeWidth="1" strokeDasharray="6 4" opacity="0.75" />
+        <line x1={padL} y1={yCum(80)} x2={W - padR} y2={yCum(80)} stroke="var(--color-warn)" strokeWidth="1" strokeDasharray="6 4" opacity="0.75" />
         <text x={padL + 4} y={yCum(80) - 6} className="fill-warn" style={{ fontSize: 8.5, letterSpacing: "0.14em" }}>REGRA 80/20</text>
 
         {data.map((d, i) => (
@@ -56,14 +56,14 @@ export function ParetoChart({
           </g>
         ))}
 
-        <path d={cumPath} fill="none" stroke="#8FB43A" strokeWidth="2" strokeLinecap="round" className="line-draw"
-          style={{ filter: "drop-shadow(0 2px 8px rgba(143,180,58,0.5))" }} />
+        <path d={cumPath} fill="none" stroke="var(--color-up)" strokeWidth="2" strokeLinecap="round" className="line-draw"
+          style={{ filter: "drop-shadow(0 2px 8px rgba(134,197,68,0.5))" }} />
         {data.map((d, i) =>
-          i % 3 === 0 || hover === i ? <circle key={i} cx={xAt(i)} cy={yCum(d.cum)} r={hover === i ? 4 : 2.4} fill="#8FB43A" /> : null
+          i % 3 === 0 || hover === i ? <circle key={i} cx={xAt(i)} cy={yCum(d.cum)} r={hover === i ? 4 : 2.4} fill="var(--color-up)" /> : null
         )}
 
         {idx80 >= 0 && (
-          <line x1={xAt(idx80)} y1={padT} x2={xAt(idx80)} y2={padT + ih} stroke="#D9A441" strokeWidth="1" strokeDasharray="3 4" opacity="0.6" />
+          <line x1={xAt(idx80)} y1={padT} x2={xAt(idx80)} y2={padT + ih} stroke="var(--color-warn)" strokeWidth="1" strokeDasharray="3 4" opacity="0.6" />
         )}
 
         {data.map((d, i) => (

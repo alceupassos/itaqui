@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { fmtCompactPlain } from "@/lib/format";
+import { alpha } from "@/lib/theme";
 
 /**
  * Cápsulas verticais com trilho embutido, marcador de orçado e badge circular de valor.
  * Replica o padrão de "performance metrics" da referência visual do cockpit.
  */
 export function CapsuleBars({
-  labels, values, budget, forecastFrom, color = "#DBBE86", height = 190, scale = 10,
+  labels, values, budget, forecastFrom, color = "var(--color-lime)", height = 190, scale = 10,
   badgeFormatter = (v: number) => String(Math.round(v * 10)),
 }: {
   labels: string[];
@@ -57,9 +58,9 @@ export function CapsuleBars({
                     height: bh,
                     animationDelay: `${i * 55}ms`,
                     background: fut
-                      ? `linear-gradient(180deg, ${color}8C, ${color}2E)`
-                      : `linear-gradient(180deg, #F2E0BC, ${color === "#DBBE86" ? "#C9A96C" : color})`,
-                    boxShadow: fut ? "none" : `inset 0 1px 0 rgba(255,255,255,.65), 0 0 ${active ? 22 : 16}px ${color}${active ? "88" : "73"}`,
+                      ? `linear-gradient(180deg, ${alpha(color, 55)}, ${alpha(color, 18)})`
+                      : `linear-gradient(180deg, #E8FFA8, ${color === "var(--color-lime)" ? "#A6DC49" : color})`,
+                    boxShadow: fut ? "none" : `inset 0 1px 0 rgba(255,255,255,.65), 0 0 ${active ? 22 : 16}px ${alpha(color, active ? 53 : 45)}`,
                     transition: "box-shadow 240ms",
                   }}
                 />
@@ -81,11 +82,11 @@ export function CapsuleBars({
                 className="w-[30px] h-[30px] rounded-full grid place-items-center text-[9.5px] font-bold tnum pop-in"
                 style={{
                   animationDelay: `${i * 55 + 420}ms`,
-                  color: fut ? "#4E574C" : "#F2E0BC",
-                  border: `1.4px solid ${fut ? "rgba(255,255,255,.10)" : `${color}8C`}`,
+                  color: fut ? "#3C5044" : "#E8FFA8",
+                  border: `1.4px solid ${fut ? "rgba(255,255,255,.10)" : alpha(color, 55)}`,
                   background:
                     "radial-gradient(circle at 35% 28%, rgba(255,255,255,.10), transparent 70%), linear-gradient(180deg, rgba(255,255,255,.05), rgba(0,0,0,.30))",
-                  boxShadow: fut ? "none" : `inset 0 1px 0 rgba(255,255,255,.14), 0 6px 14px -8px ${color}CC`,
+                  boxShadow: fut ? "none" : `inset 0 1px 0 rgba(255,255,255,.14), 0 6px 14px -8px ${alpha(color, 80)}`,
                 }}
               >
                 {badgeFormatter(v)}

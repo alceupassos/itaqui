@@ -1,13 +1,14 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { alpha } from "@/lib/theme";
 
 export function Badge({
   children, tone = "neutral", size = "sm",
-}: { children: ReactNode; tone?: "neutral" | "gold" | "up" | "down" | "warn" | "info"; size?: "xs" | "sm" }) {
+}: { children: ReactNode; tone?: "neutral" | "lime" | "up" | "down" | "warn" | "info"; size?: "xs" | "sm" }) {
   const map: Record<string, string> = {
     neutral: "text-ink-2 border-line bg-white/[0.03]",
-    gold: "text-gold border-gold/30 bg-gold/[0.08]",
+    lime: "text-lime border-lime/30 bg-lime/[0.08]",
     up: "text-up border-up/30 bg-up/[0.09]",
     down: "text-down border-down/30 bg-down/[0.09]",
     warn: "text-warn border-warn/30 bg-warn/[0.09]",
@@ -28,12 +29,12 @@ export function Dot({ color, pulse = false }: { color: string; pulse?: boolean }
   return (
     <span
       className={`inline-block w-[7px] h-[7px] rounded-full shrink-0 ${pulse ? "pulse-dot" : ""}`}
-      style={{ background: color, boxShadow: `0 0 10px ${color}88` }}
+      style={{ background: color, boxShadow: `0 0 10px ${alpha(color, 53)}` }}
     />
   );
 }
 
-export function Meter({ value, color = "#DBBE86", height = 6, track = true, delay = 0 }: {
+export function Meter({ value, color = "var(--color-lime)", height = 6, track = true, delay = 0 }: {
   value: number; color?: string; height?: number; track?: boolean; delay?: number;
 }) {
   return (
@@ -45,8 +46,8 @@ export function Meter({ value, color = "#DBBE86", height = 6, track = true, dela
         className="h-full rounded-full transition-[width] duration-1000 ease-out"
         style={{
           width: `${Math.max(0, Math.min(100, value))}%`,
-          background: `linear-gradient(90deg, ${color}66, ${color})`,
-          boxShadow: `0 0 12px ${color}55`,
+          background: `linear-gradient(90deg, ${alpha(color, 40)}, ${color})`,
+          boxShadow: `0 0 12px ${alpha(color, 33)}`,
           transitionDelay: `${delay}ms`,
         }}
       />
@@ -82,8 +83,8 @@ export function SectionTitle({ kicker, title, sub }: { kicker: string; title: st
   return (
     <div className="mb-6">
       <div className="flex items-center gap-2.5 mb-2">
-        <span className="w-6 h-[2px] rounded-full bg-gold/70" />
-        <span className="text-[10px] font-semibold uppercase tracking-[0.26em] text-gold/80">{kicker}</span>
+        <span className="w-6 h-[2px] rounded-full bg-lime/70" />
+        <span className="text-[10px] font-semibold uppercase tracking-[0.26em] text-lime/80">{kicker}</span>
       </div>
       <h2 className="text-[22px] font-semibold tracking-tight text-ink">{title}</h2>
       {sub && <p className="text-[12.5px] text-ink-3 mt-1.5 max-w-3xl leading-relaxed">{sub}</p>}

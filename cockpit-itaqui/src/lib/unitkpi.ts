@@ -1,6 +1,6 @@
 import {
   arStats, churnStats, clientTable, concentration, headline, monthlyMargin, monthlyRecurring,
-  monthlyRevenue, productTable, renewalStats, sumRange, unitEconomics,
+  monthlyRevenue, productTable, renewalStats, sumRange, unitEconomics, defaultWin, type Win,
 } from "./analytics";
 import { PRODUCT_MAP } from "./data";
 import { holtWinters, linearTrend } from "./forecast";
@@ -45,21 +45,22 @@ function forecastOf(series: number[], horizon = 3) {
   return { next: hw.forecast[0], sum: hw.forecast.reduce((s, v) => s + v, 0), conf: hw.confidence };
 }
 
-export function buildDossier(d: Dataset, unit: UnitId): UnitDossier {
+export function buildDossier(d: Dataset, unit: UnitId, win?: Win): UnitDossier {
+  const w = win ?? defaultWin(d);
   const m = d.currentMonth;
   const rev = monthlyRevenue(d, unit);
   const marg = monthlyMargin(d, unit);
   const { rec } = monthlyRecurring(d, unit);
-  const kpi = headline(d, unit);
-  const rr = renewalStats(d, unit);
-  const ch = churnStats(d, unit);
-  const ar = arStats(d, unit);
-  const con = concentration(d, unit);
-  const ue = unitEconomics(d, unit);
-  const prods = productTable(d, unit);
-  const clients = clientTable(d, unit);
+  const kpi = headline(d, unit, w);
+  const rr = renewalStats(d, unit, w);
+  const ch = churnStats(d, unit, w);
+  const ar = arStats(d, unit, w);
+  const con = concentration(d, unit, w);
+  const ue = unitEconomics(d, unit, w);
+  const prods = productTable(d, unit, w);
+  const clients = clientTable(d, unit, w);
   const inis = d.initiatives.filter((i) => i.unit === unit);
-  const rev12 = sumRange(rev, m - 11, m);
+  const rev12 = sumRange(rev, w.from, w.to);
   const fc = forecastOf(rev.slice(0, m + 1), 3);
   const trend = linearTrend(rev.slice(m - 11, m + 1));
 

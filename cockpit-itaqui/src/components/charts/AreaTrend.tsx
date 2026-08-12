@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { fmtCompact } from "@/lib/format";
+import { alpha } from "@/lib/theme";
 
 export interface AreaSeries {
   label: string;
@@ -96,7 +97,7 @@ export function AreaTrend({
                 strokeDasharray={s.dashed ? "5 5" : undefined}
                 className={s.dashed ? undefined : "line-draw"}
                 opacity={s.dashed ? 0.7 : 1}
-                style={{ filter: si === 0 ? `drop-shadow(0 3px 10px ${s.color}55)` : undefined }}
+                style={{ filter: si === 0 ? `drop-shadow(0 3px 10px ${alpha(s.color, 33)})` : undefined }}
               />
             </g>
           );
@@ -104,7 +105,7 @@ export function AreaTrend({
 
         {marker !== undefined && marker >= 0 && marker < n && (
           <line x1={xAt(marker)} y1={padT} x2={xAt(marker)} y2={padT + ih}
-            stroke="rgba(219,190,134,0.4)" strokeWidth="1" strokeDasharray="3 4" />
+            stroke="rgba(209, 249, 92,0.4)" strokeWidth="1" strokeDasharray="3 4" />
         )}
 
         {active !== null && (

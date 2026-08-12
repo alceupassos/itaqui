@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { alpha } from "@/lib/theme";
 
 export function RadarChart({
   axes, series, size = 260,
@@ -48,7 +49,7 @@ export function RadarChart({
             strokeWidth="1.8"
             strokeLinejoin="round"
             className="pop-in"
-            style={{ animationDelay: `${si * 160}ms`, filter: `drop-shadow(0 0 12px ${s.color}55)` }}
+            style={{ animationDelay: `${si * 160}ms`, filter: `drop-shadow(0 0 12px ${alpha(s.color, 33)})` }}
           />
           {s.values.map((v, i) => (
             <circle key={i} cx={pt(i, v)[0]} cy={pt(i, v)[1]} r={hover === i ? 4.5 : 2.6} fill={s.color}
@@ -65,7 +66,7 @@ export function RadarChart({
               style={{ fontSize: 9, letterSpacing: "0.08em", fontWeight: 600 }}>
               {a}
             </text>
-            <text x={x} y={y + 8} textAnchor="middle" className="fill-gold" style={{ fontSize: 10.5, fontWeight: 700 }}>
+            <text x={x} y={y + 8} textAnchor="middle" className="fill-lime" style={{ fontSize: 10.5, fontWeight: 700 }}>
               {Math.round(series[0]?.values[i] ?? 0)}%
             </text>
           </g>

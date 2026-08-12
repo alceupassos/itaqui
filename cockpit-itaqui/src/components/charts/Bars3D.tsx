@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { fmtCompact } from "@/lib/format";
+import { alpha } from "@/lib/theme";
 
 /**
  * Barras com face superior e lateral (relevo 3D) — referencia visual do layout.
  */
 export function Bars3D({
-  labels, values, highlightIndex, color = "#DBBE86", height = 260, formatter = fmtCompact, secondary,
+  labels, values, highlightIndex, color = "var(--color-lime)", height = 260, formatter = fmtCompact, secondary,
 }: {
   labels: string[];
   values: number[];
@@ -95,7 +96,7 @@ export function Bars3D({
                 stroke={isActive ? color : "rgba(255,255,255,0.09)"}
                 strokeWidth={isActive ? 1 : 0.6}
                 className="bar-grow"
-                style={{ animationDelay: `${i * 42}ms`, filter: isActive ? `drop-shadow(0 0 14px ${color}66)` : undefined }}
+                style={{ animationDelay: `${i * 42}ms`, filter: isActive ? `drop-shadow(0 0 14px ${alpha(color, 40)})` : undefined }}
               />
             </g>
           );

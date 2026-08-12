@@ -28,6 +28,7 @@ export function ThemeToggle() {
       className="chip flex items-center p-1 relative"
       role="group"
       aria-label="Alternar entre tema claro e escuro"
+      data-help="Tema claro e escuro|Troca a paleta inteira. No claro o limão da marca vira verde escuro, porque limão puro sobre fundo branco é ausência de informação. Nenhum número muda — só a leitura."
       style={{ borderRadius: 999 }}
     >
       {/* pastilha deslizante */}
@@ -37,8 +38,8 @@ export function ThemeToggle() {
         style={{
           width: 28, height: 28, top: 4, left: 4,
           transform: `translateX(${theme === "light" ? 28 : 0}px)`,
-          background: "linear-gradient(180deg, var(--color-gold-soft), var(--color-gold))",
-          boxShadow: "inset 0 1px 0 rgba(255,255,255,.55), 0 6px 14px -8px var(--color-gold)",
+          background: "linear-gradient(180deg, var(--color-lime-soft), var(--color-lime))",
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,.55), 0 6px 14px -8px var(--color-lime)",
           transitionTimingFunction: "cubic-bezier(.2,.8,.3,1)",
         }}
       />
@@ -49,7 +50,7 @@ export function ThemeToggle() {
           aria-pressed={theme === t}
           title={t === "dark" ? "Tema escuro" : "Tema claro"}
           className="relative z-10 w-7 h-7 grid place-items-center transition-colors duration-300"
-          style={{ color: theme === t ? "var(--on-gold)" : "var(--color-ink-3)" }}
+          style={{ color: theme === t ? "var(--on-lime)" : "var(--color-ink-3)" }}
         >
           {t === "dark" ? (
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

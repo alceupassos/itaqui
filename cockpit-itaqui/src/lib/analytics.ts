@@ -4,18 +4,111 @@ import type { Client, Contract, Dataset, MonthlyFact, UnitId } from "./types";
 export type Scope = UnitId | "grupo";
 
 export const SCOPES: { id: Scope; label: string; color: string }[] = [
-  { id: "grupo", label: "Grupo Itaqui", color: "#DBBE86" },
+  { id: "grupo", label: "Grupo Itaqui", color: "var(--color-lime)" },
   ...UNITS.map((u) => ({ id: u.id as Scope, label: u.name, color: u.color })),
 ];
 
 export const scopeLabel = (s: Scope) => (s === "grupo" ? "Grupo Itaqui" : UNIT_MAP[s].name);
-export const scopeColor = (s: Scope) => (s === "grupo" ? "#DBBE86" : UNIT_MAP[s].color);
+export const scopeColor = (s: Scope) => (s === "grupo" ? "var(--color-lime)" : UNIT_MAP[s].color);
 
 export const inScope = (u: UnitId, s: Scope) => s === "grupo" || u === s;
 
 export interface Series {
   labels: string[];
   values: number[];
+}
+
+/* ------------------------------------------------------------------ janela de periodo
+ * O filtro de periodo nao e cosmetico: ele produz uma janela [from, to] em
+ * indices de mes, e toda metrica derivada e recalculada dentro dela. Cada
+ * janela carrega tambem a janela sequencial anterior (para variacao) e a
+ * mesma janela 12 meses atras (para ano contra ano).
+ */
+
+export type Period = "mes" | "trimestre" | "ano" | "12m";
+
+export interface Win {
+  period: Period;
+  label: string;
+  /** primeiro mes da janela, inclusivo */
+  from: number;
+  /** ultimo mes da janela, inclusivo */
+  to: number;
+  months: number;
+  /** janela imediatamente anterior, de mesmo tamanho */
+  prevFrom: number;
+  prevTo: number;
+  /** mesma janela, 12 meses atras */
+  yoyFrom: number;
+  yoyTo: number;
+}
+
+function mkWin(period: Period, label: string, from: number, to: number): Win {
+  const months = to - from + 1;
+  return {
+    period, label, from, to, months,
+    prevFrom: from - months, prevTo: to - months,
+    yoyFrom: from - 12, yoyTo: to - 12,
+  };
+}
+
+export function periodWindow(d: Dataset, period: Period = "12m"): Win {
+  const m = d.currentMonth;
+  switch (period) {
+    case "mes":
+      return mkWin("mes", "Mês fechado", m, m);
+    case "trimestre":
+      return mkWin("trimestre", "Trimestre", m - 2, m);
+    case "ano":
+      return mkWin("ano", "Ano (YTD)", m - (m % 12), m);
+    default:
+      return mkWin("12m", "Últimos 12 meses", m - 11, m);
+  }
+}
+
+/** Janela padrao — usada por qualquer chamada que nao informe periodo. */
+export const defaultWin = (d: Dataset) => periodWindow(d, "12m");
+
+/** Um fato pertence a janela? */
+const inWin = (month: number, w: { from: number; to: number }) => month >= w.from && month <= w.to;
+
+/* ------------------------------------------------------------------ memoria de resultado */
+
+/**
+ * Cache de resultados por (funcao, escopo, janela).
+ *
+ * O dataset e construido uma vez e nunca muda — getDataset() ja guarda o seu
+ * proprio resultado. Mas as leituras derivadas dele eram refeitas do zero a
+ * cada navegacao, porque cada pagina monta componentes novos e o useMemo morre
+ * junto com a instancia. Varrer contratos, titulos e clientes de novo para
+ * chegar exatamente ao mesmo numero e o que fazia a troca de aba pesar.
+ *
+ * Como entrada imutavel leva sempre ao mesmo resultado, guardar aqui e seguro:
+ * vive no modulo, atravessa a navegacao e so morre quando a aba morre.
+ */
+const resultCache = new Map<string, unknown>();
+
+const winKey = (w?: Win) => (w ? `${w.from}:${w.to}` : "-");
+
+function remember<T>(name: string, scope: Scope, win: Win | undefined, compute: () => T): T {
+  const key = `${name}|${scope}|${winKey(win)}`;
+  if (resultCache.has(key)) return resultCache.get(key) as T;
+  const value = compute();
+  resultCache.set(key, value);
+  return value;
+}
+
+/**
+ * Valor de um contrato dentro da janela, prorrateado pelos meses de vigencia
+ * que caem dentro dela. E o que permite o filtro de periodo valer tambem para
+ * carteira de clientes e concentracao, e nao so para receita reconhecida.
+ */
+export function contractValueIn(c: Contract, w: { from: number; to: number }): number {
+  const term = Math.max(1, c.endMonth - c.startMonth);
+  const from = Math.max(c.startMonth, w.from);
+  const to = Math.min(c.endMonth - 1, w.to);
+  const n = to - from + 1;
+  return n > 0 ? (c.value / term) * n : 0;
 }
 
 /* ------------------------------------------------------------------ receita */
@@ -106,10 +199,24 @@ export interface HeadlineKpis {
   top10Share: number;
   ltvCacRatio: number;
   nrr: number;
+  /** rotulo da janela em vigor — o card mostra sobre o que esta falando */
+  windowLabel: string;
+  windowMonths: number;
+  /** receita da janela e sua variacao contra a janela anterior e contra o ano anterior */
+  revenueWindow: number;
+  revenueWindowPrev: number;
+  revenueWindowChange: number;
+  revenueWindowYoY: number;
+  budgetWindow: number;
+  budgetWindowGapPct: number;
 }
 
-export function headline(d: Dataset, scope: Scope): HeadlineKpis {
+export function headline(d: Dataset, scope: Scope, win?: Win): HeadlineKpis {
+  return remember("headline", scope, win, () => headlineRaw(d, scope, win));
+}
+function headlineRaw(d: Dataset, scope: Scope, win?: Win): HeadlineKpis {
   const m = d.currentMonth;
+  const w = win ?? defaultWin(d);
   const rev = monthlyRevenue(d, scope);
   const bud = monthlyBudget(d, scope);
   const { rec } = monthlyRecurring(d, scope);
@@ -120,16 +227,20 @@ export function headline(d: Dataset, scope: Scope): HeadlineKpis {
   const ytdPrior = sumRange(rev, start - 12, m - 12);
   const budYtd = sumRange(bud, start, m);
 
-  const rr = renewalStats(d, scope);
-  const ch = churnStats(d, scope);
-  const ара = arStats(d, scope);
-  const con = concentration(d, scope);
-  const uni = unitEconomics(d, scope);
+  const rr = renewalStats(d, scope, w);
+  const ch = churnStats(d, scope, w);
+  const ar = arStats(d, scope, w);
+  const con = concentration(d, scope, w);
+  const uni = unitEconomics(d, scope, w);
 
-  const revenue12 = sumRange(rev, m - 11, m);
-  const grossPct = revenue12 ? (sumRange(marg.gross, m - 11, m) / revenue12) * 100 : 0;
-  const contribPct = revenue12 ? (sumRange(marg.contribution, m - 11, m) / revenue12) * 100 : 0;
-  const ebitdaPct = revenue12 ? (sumRange(marg.ebitda, m - 11, m) / revenue12) * 100 : 0;
+  // margens calculadas dentro da janela em vigor
+  const revWin = sumRange(rev, w.from, w.to);
+  const revWinPrev = sumRange(rev, w.prevFrom, w.prevTo);
+  const revWinYoy = sumRange(rev, w.yoyFrom, w.yoyTo);
+  const budWin = sumRange(bud, w.from, w.to);
+  const grossPct = revWin ? (sumRange(marg.gross, w.from, w.to) / revWin) * 100 : 0;
+  const contribPct = revWin ? (sumRange(marg.contribution, w.from, w.to) / revWin) * 100 : 0;
+  const ebitdaPct = revWin ? (sumRange(marg.ebitda, w.from, w.to) / revWin) * 100 : 0;
 
   return {
     revenueMonth: rev[m],
@@ -141,7 +252,7 @@ export function headline(d: Dataset, scope: Scope): HeadlineKpis {
     budgetMonth: bud[m],
     budgetGapPct: pctChange(rev[m], bud[m]),
     budgetYtdGapPct: pctChange(ytd, budYtd),
-    recurringShare: rev[m] ? (rec[m] / rev[m]) * 100 : 0,
+    recurringShare: revWin ? (sumRange(rec, w.from, w.to) / revWin) * 100 : 0,
     grossMarginPct: grossPct,
     contributionPct: contribPct,
     ebitdaPct,
@@ -150,15 +261,23 @@ export function headline(d: Dataset, scope: Scope): HeadlineKpis {
     churnRevenue12m: ch.revenue12m,
     renewalRate: rr.rateRevenue,
     revenueAtRisk: rr.atRisk,
-    arOpen: ара.open,
-    arOverdue: ара.overdue,
-    overdueRate: ара.overdueRate,
-    dso: ара.dso,
+    arOpen: ar.open,
+    arOverdue: ar.overdue,
+    overdueRate: ar.overdueRate,
+    dso: ar.dso,
     clients: activeClients(d, scope).length,
     crossSellClients: con.multiUnitClients,
     top10Share: con.top10Share,
     ltvCacRatio: uni.ltvCac,
     nrr: rr.nrr,
+    windowLabel: w.label,
+    windowMonths: w.months,
+    revenueWindow: revWin,
+    revenueWindowPrev: revWinPrev,
+    revenueWindowChange: pctChange(revWin, revWinPrev),
+    revenueWindowYoY: pctChange(revWin, revWinYoy),
+    budgetWindow: budWin,
+    budgetWindowGapPct: pctChange(revWin, budWin),
   };
 }
 
@@ -185,8 +304,12 @@ export interface ProductRow {
   quadrant: "Estrela" | "Vaca leiteira" | "Alavanca" | "Revisar";
 }
 
-export function productTable(d: Dataset, scope: Scope): ProductRow[] {
+export function productTable(d: Dataset, scope: Scope, win?: Win): ProductRow[] {
+  return remember("productTable", scope, win, () => productTableRaw(d, scope, win));
+}
+function productTableRaw(d: Dataset, scope: Scope, win?: Win): ProductRow[] {
   const m = d.currentMonth;
+  const w = win ?? defaultWin(d);
   const byProduct = new Map<string, MonthlyFact[]>();
   for (const f of d.facts) {
     if (!inScope(f.unit, scope)) continue;
@@ -196,15 +319,13 @@ export function productTable(d: Dataset, scope: Scope): ProductRow[] {
   }
   const rows: ProductRow[] = [];
   let total = 0;
-  for (const [pid, fs] of byProduct) {
-    const p = PRODUCT_MAP[pid];
-    const rev12 = fs.filter((f) => f.month > m - 12 && f.month <= m).reduce((s, f) => s + f.revenue, 0);
-    total += rev12;
+  for (const [, fs] of byProduct) {
+    total += fs.filter((f) => inWin(f.month, w)).reduce((s, f) => s + f.revenue, 0);
   }
   for (const [pid, fs] of byProduct) {
     const p = PRODUCT_MAP[pid];
-    const cur = fs.filter((f) => f.month > m - 12 && f.month <= m);
-    const prev = fs.filter((f) => f.month > m - 24 && f.month <= m - 12);
+    const cur = fs.filter((f) => inWin(f.month, w));
+    const prev = fs.filter((f) => f.month >= w.prevFrom && f.month <= w.prevTo);
     const rev12 = cur.reduce((s, f) => s + f.revenue, 0);
     const prev12 = prev.reduce((s, f) => s + f.revenue, 0);
     const direct = cur.reduce((s, f) => s + f.directCost, 0);
@@ -213,7 +334,10 @@ export function productTable(d: Dataset, scope: Scope): ProductRow[] {
     const court = cur.reduce((s, f) => s + f.courtesies, 0);
     const cts = d.contracts.filter((c) => c.productId === pid);
     const byClient = new Map<string, number>();
-    for (const c of cts) byClient.set(c.clientId, (byClient.get(c.clientId) ?? 0) + c.value);
+    for (const c of cts) {
+      const v = contractValueIn(c, w);
+      if (v > 0) byClient.set(c.clientId, (byClient.get(c.clientId) ?? 0) + v);
+    }
     const sorted = [...byClient.values()].sort((a, b) => b - a);
     const sumC = sorted.reduce((s, v) => s + v, 0);
     const trend: number[] = [];
@@ -262,18 +386,25 @@ export function activeClients(d: Dataset, scope: Scope): Client[] {
   return d.clients.filter((c) => c.units.includes(scope));
 }
 
-export function clientTable(d: Dataset, scope: Scope): ClientRow[] {
+export function clientTable(d: Dataset, scope: Scope, win?: Win): ClientRow[] {
+  return remember("clientTable", scope, win, () => clientTableRaw(d, scope, win));
+}
+function clientTableRaw(d: Dataset, scope: Scope, win?: Win): ClientRow[] {
   const m = d.currentMonth;
+  const w = win ?? defaultWin(d);
   const rows: ClientRow[] = [];
   for (const c of activeClients(d, scope)) {
     const cts = d.contracts.filter((x) => x.clientId === c.id && inScope(x.unit, scope));
     const ctsAll = d.contracts.filter((x) => x.clientId === c.id);
     if (!cts.length) continue;
-    const revenue12 = cts.reduce((s, x) => s + x.value, 0);
-    const revenueGroup = ctsAll.reduce((s, x) => s + x.value, 0);
+    const revenue12 = cts.reduce((s, x) => s + contractValueIn(x, w), 0);
+    const revenueGroup = ctsAll.reduce((s, x) => s + contractValueIn(x, w), 0);
+    if (revenue12 <= 0) continue;
     const cost = cts.reduce((s, x) => {
       const p = PRODUCT_MAP[x.productId];
-      return s + x.value * (p.directCostRate + p.commissionRate) + x.courtesyCost;
+      const v = contractValueIn(x, w);
+      const share = x.value ? v / x.value : 0;
+      return s + v * (p.directCostRate + p.commissionRate) + x.courtesyCost * share;
     }, 0);
     const titles = d.ar.filter((t) => t.clientId === c.id && inScope(t.unit, scope));
     const arOpen = titles.reduce((s, t) => s + (t.amount - t.received), 0);
@@ -322,11 +453,16 @@ export interface Concentration {
   trienioClients: number;
 }
 
-export function concentration(d: Dataset, scope: Scope): Concentration {
+export function concentration(d: Dataset, scope: Scope, win?: Win): Concentration {
+  return remember("concentration", scope, win, () => concentrationRaw(d, scope, win));
+}
+function concentrationRaw(d: Dataset, scope: Scope, win?: Win): Concentration {
+  const w = win ?? defaultWin(d);
   const byClient = new Map<string, number>();
   for (const ct of d.contracts) {
     if (!inScope(ct.unit, scope)) continue;
-    byClient.set(ct.clientId, (byClient.get(ct.clientId) ?? 0) + ct.value);
+    const v = contractValueIn(ct, w);
+    if (v > 0) byClient.set(ct.clientId, (byClient.get(ct.clientId) ?? 0) + v);
   }
   const entries = [...byClient.entries()].sort((a, b) => b[1] - a[1]);
   const total = entries.reduce((s, [, v]) => s + v, 0) || 1;
@@ -336,7 +472,9 @@ export function concentration(d: Dataset, scope: Scope): Concentration {
     return { label: d.clients.find((c) => c.id === id)?.name ?? id, value: v, cum: (cum / total) * 100 };
   });
   const share = (n: number) => (entries.slice(0, n).reduce((s, [, v]) => s + v, 0) / total) * 100;
-  const hhi = entries.reduce((s, [, v]) => s + Math.pow((v / total) * 100, 2), 0);
+  // multiplicacao no lugar de Math.pow: o quadrado sai exato pelo IEEE 754,
+  // enquanto Math.pow pode divergir entre servidor e navegador no ultimo bit
+  const hhi = entries.reduce((s, [, v]) => { const p = (v / total) * 100; return s + p * p; }, 0);
   const clientsFor80 = curve.findIndex((p) => p.cum >= 80) + 1;
 
   const matrix: number[][] = UNITS.map(() => UNITS.map(() => 0));
@@ -368,10 +506,13 @@ export interface ChurnStats {
   byPorte: { label: string; value: number; count: number }[];
 }
 
-export function churnStats(d: Dataset, scope: Scope): ChurnStats {
-  const m = d.currentMonth;
+export function churnStats(d: Dataset, scope: Scope, win?: Win): ChurnStats {
+  return remember("churnStats", scope, win, () => churnStatsRaw(d, scope, win));
+}
+function churnStatsRaw(d: Dataset, scope: Scope, win?: Win): ChurnStats {
+  const w = win ?? defaultWin(d);
   const evts = d.churn.filter((e) => inScope(e.unit, scope));
-  const last12 = evts.filter((e) => e.month > m - 12 && e.month <= m);
+  const last12 = evts.filter((e) => inWin(e.month, w));
   const base = activeClients(d, scope).length || 1;
   const monthly = new Array(d.months.length).fill(0);
   const monthlyRevenue = new Array(d.months.length).fill(0);
@@ -386,8 +527,10 @@ export function churnStats(d: Dataset, scope: Scope): ChurnStats {
     }
     return [...map.entries()].map(([label, v]) => ({ label, ...v })).sort((a, b) => b.value - a.value);
   };
+  // taxa anualizada, para que janelas curtas continuem comparaveis entre si
+  const annualise = 12 / Math.max(1, w.months);
   return {
-    rate12m: (last12.length / base) * 100,
+    rate12m: (last12.length / base) * 100 * annualise,
     revenue12m: last12.reduce((s, e) => s + e.lostRevenue, 0),
     monthly, monthlyRevenue,
     byReason: group((e) => e.reason),
@@ -419,13 +562,19 @@ export interface RenewalStats {
   pipeline: Contract[];
 }
 
-export function renewalStats(d: Dataset, scope: Scope): RenewalStats {
+export function renewalStats(d: Dataset, scope: Scope, win?: Win): RenewalStats {
+  return remember("renewalStats", scope, win, () => renewalStatsRaw(d, scope, win));
+}
+function renewalStatsRaw(d: Dataset, scope: Scope, win?: Win): RenewalStats {
   const m = d.currentMonth;
+  const w = win ?? defaultWin(d);
   const all = d.contracts.filter((c) => inScope(c.unit, scope));
-  const window = all.filter((c) => c.endMonth >= m - 12 && c.endMonth <= m + 6);
-  const closed = window.filter((c) => c.stage === "Assinado" || c.stage === "Perdido");
+  // safra retrospectiva: vencimentos dentro da janela escolhida.
+  // O pipeline a frente (6 meses) nao depende do periodo — e sempre o que vem.
+  const cohort = all.filter((c) => c.endMonth >= w.from && c.endMonth <= m + 6);
+  const closed = cohort.filter((c) => c.stage === "Assinado" || c.stage === "Perdido");
   const renewed = closed.filter((c) => c.stage === "Assinado");
-  const eligibleRevenue = window.reduce((s, c) => s + c.value, 0);
+  const eligibleRevenue = cohort.reduce((s, c) => s + c.value, 0);
   const renewedRevenue = renewed.reduce((s, c) => s + c.value, 0);
   const closedRevenue = closed.reduce((s, c) => s + c.value, 0) || 1;
   const upcoming = all.filter((c) => c.endMonth >= m && c.endMonth <= m + 6);
@@ -454,7 +603,7 @@ export function renewalStats(d: Dataset, scope: Scope): RenewalStats {
   }
 
   const ownerMap = new Map<string, { eligible: number; renewed: number; expansion: number; lost: number; nEl: number; nRen: number }>();
-  for (const c of window) {
+  for (const c of cohort) {
     const cur = ownerMap.get(c.owner) ?? { eligible: 0, renewed: 0, expansion: 0, lost: 0, nEl: 0, nRen: 0 };
     cur.eligible += c.value; cur.nEl++;
     if (c.stage === "Assinado") { cur.renewed += c.value; cur.nRen++; if (c.outcome === "expansão") cur.expansion += c.value - c.priorValue; }
@@ -463,11 +612,11 @@ export function renewalStats(d: Dataset, scope: Scope): RenewalStats {
   }
 
   const cycles = renewed.map((c) => c.cycleDays).filter((v): v is number => v != null);
-  const leads = window.map((c) => c.negotiationStartedDaysBefore).filter((v): v is number => v != null);
+  const leads = cohort.map((c) => c.negotiationStartedDaysBefore).filter((v): v is number => v != null);
   const forecast = upcoming.reduce((s, c) => s + c.value * c.renewalProb, 0);
 
   return {
-    eligible: window.length,
+    eligible: cohort.length,
     eligibleRevenue,
     renewedRevenue,
     rateContracts: closed.length ? (renewed.length / closed.length) * 100 : 0,
@@ -511,8 +660,16 @@ export interface ArStats {
   promises: number;
 }
 
-export function arStats(d: Dataset, scope: Scope): ArStats {
-  const m = d.currentMonth;
+/**
+ * A carteira a receber e um saldo de momento: o aging e os devedores nao mudam
+ * com o periodo escolhido. O que muda e o DSO, porque a base de receita que o
+ * divide passa a ser a da janela, anualizada.
+ */
+export function arStats(d: Dataset, scope: Scope, win?: Win): ArStats {
+  return remember("arStats", scope, win, () => arStatsRaw(d, scope, win));
+}
+function arStatsRaw(d: Dataset, scope: Scope, win?: Win): ArStats {
+  const w = win ?? defaultWin(d);
   const titles = d.ar.filter((t) => inScope(t.unit, scope));
   const open = titles.reduce((s, t) => s + (t.amount - t.received), 0);
   const overdueList = titles.filter((t) => t.daysLate > 0);
@@ -571,8 +728,8 @@ export function arStats(d: Dataset, scope: Scope): ArStats {
     if (t.received > 0 && t.dueMonth < received.length) received[t.dueMonth] += t.received;
   }
 
-  const rev12 = sumRange(monthlyRevenue(d, scope), m - 11, m);
-  const dso = rev12 ? (open / rev12) * 365 : 0;
+  const revAnnual = sumRange(monthlyRevenue(d, scope), w.from, w.to) * (12 / Math.max(1, w.months));
+  const dso = revAnnual ? (open / revAnnual) * 365 : 0;
   const delays = overdueList.map((t) => t.daysLate);
   const provision = titles.filter((t) => t.daysLate > 90).reduce((s, t) => s + (t.amount - t.received) * (t.daysLate > 180 ? 0.85 : 0.45), 0);
 
@@ -609,9 +766,12 @@ export interface MarketingStats {
   influencedShare: number;
 }
 
-export function marketingStats(d: Dataset, scope: Scope): MarketingStats {
-  const m = d.currentMonth;
-  const fs = d.marketing.filter((x) => inScope(x.unit, scope) && x.month > m - 12 && x.month <= m);
+export function marketingStats(d: Dataset, scope: Scope, win?: Win): MarketingStats {
+  return remember("marketingStats", scope, win, () => marketingStatsRaw(d, scope, win));
+}
+function marketingStatsRaw(d: Dataset, scope: Scope, win?: Win): MarketingStats {
+  const w = win ?? defaultWin(d);
+  const fs = d.marketing.filter((x) => inScope(x.unit, scope) && inWin(x.month, w));
   const map = new Map<string, { cost: number; leads: number; mqls: number; opps: number; won: number; generated: number; influenced: number }>();
   for (const f of fs) {
     const cur = map.get(f.channel) ?? { cost: 0, leads: 0, mqls: 0, opps: 0, won: 0, generated: 0, influenced: 0 };
@@ -631,7 +791,7 @@ export function marketingStats(d: Dataset, scope: Scope): MarketingStats {
     opps: s.opps + c.opps, won: s.won + c.won, generated: s.generated + c.generated, influenced: s.influenced + c.influenced,
   }), { cost: 0, leads: 0, mqls: 0, opps: 0, won: 0, generated: 0, influenced: 0 });
 
-  const rev12 = sumRange(monthlyRevenue(d, scope), m - 11, m) || 1;
+  const rev12 = sumRange(monthlyRevenue(d, scope), w.from, w.to) || 1;
   return {
     channels,
     funnel: [
@@ -659,39 +819,48 @@ export interface UnitEconomics {
   cpv: number;
 }
 
-export function unitEconomics(d: Dataset, scope: Scope): UnitEconomics {
-  const m = d.currentMonth;
-  const rev12 = sumRange(monthlyRevenue(d, scope), m - 11, m);
+export function unitEconomics(d: Dataset, scope: Scope, win?: Win): UnitEconomics {
+  return remember("unitEconomics", scope, win, () => unitEconomicsRaw(d, scope, win));
+}
+function unitEconomicsRaw(d: Dataset, scope: Scope, win?: Win): UnitEconomics {
+  const w = win ?? defaultWin(d);
+  const ann = 12 / Math.max(1, w.months);
+  const revWin = sumRange(monthlyRevenue(d, scope), w.from, w.to);
   const marg = monthlyMargin(d, scope);
-  const gm = rev12 ? sumRange(marg.gross, m - 11, m) / rev12 : 0;
+  const gm = revWin ? sumRange(marg.gross, w.from, w.to) / revWin : 0;
   const clients = activeClients(d, scope).length || 1;
-  const arpa = rev12 / clients;
-  const ch = churnStats(d, scope);
+  // ARPA sempre anualizado, para nao encolher quando a janela e curta
+  const arpa = (revWin * ann) / clients;
+  const ch = churnStats(d, scope, w);
   const churnMonthly = Math.max(0.004, ch.rate12m / 100 / 12);
-  const ltv = (arpa / 12) * gm / churnMonthly;
-  const mk = marketingStats(d, scope);
+  const ltv = ((arpa / 12) * gm) / churnMonthly;
+  const mk = marketingStats(d, scope, w);
   const cac = mk.channels.reduce((s, c) => s + c.cost, 0) / Math.max(1, mk.channels.reduce((s, c) => s + c.won, 0));
   return {
     ltv, cac, ltvCac: cac ? ltv / cac : 0,
     payback: arpa ? cac / ((arpa / 12) * gm) : 0,
     arpa, grossMarginPct: gm * 100,
-    cpv: rev12 ? sumRange(marg.direct, m - 11, m) / rev12 : 0,
+    cpv: revWin ? sumRange(marg.direct, w.from, w.to) / revWin : 0,
   };
 }
 
 /* ------------------------------------------------------------------ helpers */
 
-export function unitBreakdown(d: Dataset) {
+export function unitBreakdown(d: Dataset, win?: Win) {
+  return remember("unitBreakdown", "grupo", win, () => unitBreakdownRaw(d, win));
+}
+function unitBreakdownRaw(d: Dataset, win?: Win) {
   const m = d.currentMonth;
+  const w = win ?? defaultWin(d);
   return UNITS.map((u) => {
     const rev = monthlyRevenue(d, u.id);
     const marg = monthlyMargin(d, u.id);
-    const rev12 = sumRange(rev, m - 11, m);
-    const prev12 = sumRange(rev, m - 23, m - 12);
-    const bud = sumRange(monthlyBudget(d, u.id), m - 11, m);
-    const ar = arStats(d, u.id);
-    const ch = churnStats(d, u.id);
-    const rr = renewalStats(d, u.id);
+    const rev12 = sumRange(rev, w.from, w.to);
+    const prev12 = sumRange(rev, w.prevFrom, w.prevTo);
+    const bud = sumRange(monthlyBudget(d, u.id), w.from, w.to);
+    const ar = arStats(d, u.id, w);
+    const ch = churnStats(d, u.id, w);
+    const rr = renewalStats(d, u.id, w);
     return {
       unit: u,
       rev12, prev12,
@@ -699,14 +868,15 @@ export function unitBreakdown(d: Dataset) {
       month: rev[m],
       mom: pctChange(rev[m], rev[m - 1]),
       budgetGap: pctChange(rev12, bud),
-      ebitdaPct: rev12 ? (sumRange(marg.ebitda, m - 11, m) / rev12) * 100 : 0,
-      contributionPct: rev12 ? (sumRange(marg.contribution, m - 11, m) / rev12) * 100 : 0,
+      ebitdaPct: rev12 ? (sumRange(marg.ebitda, w.from, w.to) / rev12) * 100 : 0,
+      contributionPct: rev12 ? (sumRange(marg.contribution, w.from, w.to) / rev12) * 100 : 0,
       churn: ch.rate12m,
       renewal: rr.rateRevenue,
       atRisk: rr.atRisk,
       overdueRate: ar.overdueRate,
       dso: ar.dso,
-      trend: rev.slice(m - 11, m + 1),
+      /* a faísca é sempre de 12 meses: serve de contexto, não de recorte */
+      trend: rev.slice(Math.max(0, m - 11), m + 1),
       clients: activeClients(d, u.id).length,
     };
   });

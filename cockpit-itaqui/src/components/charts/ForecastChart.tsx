@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { fmtCompact } from "@/lib/format";
+import { alpha } from "@/lib/theme";
 
 export function ForecastChart({
-  histLabels, history, fcLabels, forecast, lower, upper, color = "#DBBE86", height = 300, budget,
+  histLabels, history, fcLabels, forecast, lower, upper, color = "var(--color-lime)", height = 300, budget,
 }: {
   histLabels: string[];
   history: number[];
@@ -73,15 +74,15 @@ export function ForecastChart({
 
         {budget && (
           <path d={budget.map((v, i) => `${i === 0 ? "M" : "L"}${xAt(i)},${yAt(v)}`).join(" ")}
-            fill="none" stroke="#7E877C" strokeWidth="1.3" strokeDasharray="5 5" opacity="0.75" />
+            fill="none" stroke="var(--color-ink-3)" strokeWidth="1.3" strokeDasharray="5 5" opacity="0.75" />
         )}
 
         <path d={histPath} fill="none" stroke={color} strokeWidth="2.3" strokeLinecap="round" className="line-draw"
-          style={{ filter: `drop-shadow(0 3px 12px ${color}55)` }} />
+          style={{ filter: `drop-shadow(0 3px 12px ${alpha(color, 33)})` }} />
         <path d={fcPath} fill="none" stroke={color} strokeWidth="2" strokeDasharray="6 5" strokeLinecap="round" opacity="0.92" />
 
-        <line x1={xAt(split)} y1={padT} x2={xAt(split)} y2={padT + ih} stroke="rgba(219,190,134,0.35)" strokeWidth="1" />
-        <text x={xAt(split) + 6} y={padT + 10} className="fill-gold" style={{ fontSize: 8.5, letterSpacing: "0.14em" }}>
+        <line x1={xAt(split)} y1={padT} x2={xAt(split)} y2={padT + ih} stroke="rgba(209, 249, 92,0.35)" strokeWidth="1" />
+        <text x={xAt(split) + 6} y={padT + 10} className="fill-lime" style={{ fontSize: 8.5, letterSpacing: "0.14em" }}>
           PROJETADO
         </text>
 
@@ -95,7 +96,7 @@ export function ForecastChart({
           if (i % step !== 0 && i !== n - 1) return null;
           return (
             <text key={i} x={xAt(i)} y={H - 10} textAnchor="middle"
-              className={i > split ? "fill-gold/70" : "fill-ink-4"} style={{ fontSize: 9.5 }}>{l}</text>
+              className={i > split ? "fill-lime/70" : "fill-ink-4"} style={{ fontSize: 9.5 }}>{l}</text>
           );
         })}
       </svg>

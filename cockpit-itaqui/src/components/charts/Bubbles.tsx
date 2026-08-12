@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { alpha } from "@/lib/theme";
 
 export interface Bubble { label: string; value: number; color: string; sub?: string }
 
@@ -51,7 +52,7 @@ export function BubblePack({ items, height = 300 }: { items: Bubble[]; height?: 
             className="pop-in floaty" style={{ animationDelay: `${i * 110}ms, ${i * 400}ms`, cursor: "pointer" }}>
             <circle cx={p.x} cy={p.y} r={p.r + (hover === i ? 4 : 0)} fill={`url(#bb-${i})`}
               stroke="rgba(255,255,255,0.24)" strokeWidth="1"
-              style={{ filter: `drop-shadow(0 10px 22px ${p.b.color}55)`, transition: "r 240ms" }} />
+              style={{ filter: `drop-shadow(0 10px 22px ${alpha(p.b.color, 33)})`, transition: "r 240ms" }} />
             <circle cx={p.x - p.r * 0.3} cy={p.y - p.r * 0.38} r={p.r * 0.2} fill="#ffffff" opacity="0.22" />
             {p.r > 34 && (
               <>
@@ -71,7 +72,7 @@ export function BubblePack({ items, height = 300 }: { items: Bubble[]; height?: 
         <div className="absolute chip px-3 py-2 pointer-events-none"
           style={{ left: `${(placed[hover].x / W) * 100}%`, top: `${(placed[hover].y / H) * 100}%`, transform: "translate(-50%,-140%)" }}>
           <div className="text-[11px] text-ink whitespace-nowrap">{placed[hover].b.label}</div>
-          <div className="text-[12px] font-semibold tnum text-gold">{placed[hover].pct.toFixed(1)}%</div>
+          <div className="text-[12px] font-semibold tnum text-lime">{placed[hover].pct.toFixed(1)}%</div>
         </div>
       )}
     </div>

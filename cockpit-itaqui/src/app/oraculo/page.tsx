@@ -12,6 +12,7 @@ import { headline, monthlyBudget, monthlyRevenue, scopeColor, scopeLabel } from 
 import { generateAlerts, generateInsights, revenueOutlook, type Severity } from "@/lib/oracle";
 import { fmtCompact, fmtPctAbs } from "@/lib/format";
 import { IconSpark, IconShield, IconTarget, IconTrend } from "@/components/shell/Icons";
+import { alpha } from "@/lib/theme";
 
 interface Answer {
   headline: string;
@@ -20,6 +21,9 @@ interface Answer {
   recommendation: string;
   confidence: number;
   intent: string;
+  /** aviso da base sintética — acompanha toda resposta, sem exceção */
+  disclaimer?: string;
+  source?: string;
   guard?: { blocked: boolean; flags: string[] };
 }
 
@@ -33,15 +37,15 @@ const SUGGESTIONS = [
 ];
 
 const SEV_FILTERS: { id: Severity | "todos"; label: string; color: string }[] = [
-  { id: "todos", label: "Todos", color: "#DBBE86" },
-  { id: "critico", label: "Críticos", color: "#D9765F" },
-  { id: "atencao", label: "Atenção", color: "#D9A441" },
-  { id: "oportunidade", label: "Oportunidades", color: "#DBBE86" },
-  { id: "positivo", label: "Positivos", color: "#8FB43A" },
+  { id: "todos", label: "Todos", color: "var(--color-lime)" },
+  { id: "critico", label: "Críticos", color: "var(--color-down)" },
+  { id: "atencao", label: "Atenção", color: "var(--color-warn)" },
+  { id: "oportunidade", label: "Oportunidades", color: "var(--color-lime)" },
+  { id: "positivo", label: "Positivos", color: "var(--color-up)" },
 ];
 
 export default function OraculoHub() {
-  const { scope, dataset: d } = useScope();
+  const { scope, dataset: d, win } = useScope();
   const m = d.currentMonth;
   const color = scopeColor(scope);
 
@@ -56,7 +60,7 @@ export default function OraculoHub() {
   const [discountDelta, setDiscountDelta] = useState(0);
   const [churnDelta, setChurnDelta] = useState(0);
 
-  const kpi = useMemo(() => headline(d, scope), [d, scope]);
+  const kpi = useMemo(() => headline(d, scope, win), [d, scope, win]);
   const look = useMemo(() => revenueOutlook(d, scope, 6), [d, scope]);
   const insights = useMemo(() => generateInsights(d, scope), [d, scope]);
   const alerts = useMemo(() => generateAlerts(d, scope), [d, scope]);
@@ -122,21 +126,22 @@ export default function OraculoHub() {
       subtitle="Console analítico do CEO: previsão, diagnóstico, simulação de cenários e recomendações priorizadas por valor em jogo. Opera com motor determinístico e auditável."
     >
       {/* console */}
-      <Surface delay={0} className="p-6 mb-4 relative overflow-hidden">
+      <Surface
+          data-help="Console do Oráculo|Pergunte em português sobre os números do cockpit. A resposta sai do motor analítico local, com a mesma base da tela, e todo retorno carrega o aviso de que os dados são sintéticos." delay={0} className="p-6 mb-4 relative overflow-hidden">
         <div className="absolute inset-0 pointer-events-none opacity-60"
-          style={{ background: "radial-gradient(560px 200px at 18% 0%, rgba(219,190,134,0.10), transparent 68%)" }} />
+          style={{ background: "radial-gradient(560px 200px at 18% 0%, rgba(209, 249, 92,0.10), transparent 68%)" }} />
         <Texture src="/textures/oracle-ring.png" side="right" size={340} opacity={0.30} />
         <div className="relative">
           <div className="flex items-start justify-between gap-4 mb-5 flex-wrap">
             <div className="flex items-center gap-3">
               <span className="w-11 h-11 rounded-[13px] grid place-items-center shrink-0 floaty"
-                style={{ background: "linear-gradient(150deg,#F2E0BC,#A87F3F)", color: "#1B140A" }}>
+                style={{ background: "linear-gradient(150deg,#E8FFA8,#7FA524)", color: "#0C1A08" }}>
                 <IconSpark />
               </span>
               <div>
                 <div className="text-[15px] font-semibold text-ink">Pergunte ao Oráculo</div>
                 <div className="text-[11.5px] text-ink-3 mt-0.5">
-                  Escopo atual: <span className="text-gold">{scopeLabel(scope)}</span> · dados de {d.asOf}
+                  Escopo atual: <span className="text-lime">{scopeLabel(scope)}</span> · dados de {d.asOf}
                 </div>
               </div>
             </div>
@@ -151,7 +156,7 @@ export default function OraculoHub() {
             className="flex items-center gap-3 flex-wrap"
           >
             <div className="flex-1 min-w-[280px] inset-well flex items-center gap-3 px-4 py-3">
-              <span className="text-gold/70 text-[13px]">›</span>
+              <span className="text-lime/70 text-[13px]">›</span>
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
@@ -165,7 +170,7 @@ export default function OraculoHub() {
               type="submit"
               disabled={loading || !q.trim()}
               className="px-6 py-3 rounded-[12px] text-[12px] font-semibold uppercase tracking-[0.14em] transition-all disabled:opacity-40"
-              style={{ background: "linear-gradient(180deg,#F2E0BC,#C9A96C)", color: "#1B140A", boxShadow: "inset 0 1px 0 rgba(255,255,255,.6), 0 8px 20px -10px rgba(219,190,134,.6)" }}
+              style={{ background: "linear-gradient(180deg,#E8FFA8,#A6DC49)", color: "#0C1A08", boxShadow: "inset 0 1px 0 rgba(255,255,255,.6), 0 8px 20px -10px rgba(209, 249, 92,.6)" }}
             >
               {loading ? "Consultando…" : "Consultar"}
             </button>
@@ -174,7 +179,7 @@ export default function OraculoHub() {
           <div className="mt-4 flex flex-wrap gap-2">
             {SUGGESTIONS.map((s) => (
               <button key={s} onClick={() => ask(s)}
-                className="chip px-3 py-2 text-[11px] text-ink-3 hover:text-gold hover:border-gold/35 transition-colors">
+                className="chip px-3 py-2 text-[11px] text-ink-3 hover:text-lime hover:border-lime/35 transition-colors">
                 {s}
               </button>
             ))}
@@ -200,7 +205,7 @@ export default function OraculoHub() {
               )}
               <div className="flex items-start justify-between gap-4 mb-4 flex-wrap">
                 <h3 className="text-[17px] font-semibold text-ink leading-snug max-w-3xl">{answer.headline}</h3>
-                <Badge tone="gold" size="xs">confiança {answer.confidence}%</Badge>
+                <Badge tone="lime" size="xs">confiança {answer.confidence}%</Badge>
               </div>
               {answer.metrics.length > 0 && (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
@@ -216,15 +221,34 @@ export default function OraculoHub() {
               <div className="space-y-2.5 mb-4">
                 {answer.body.map((b, i) => (
                   <div key={i} className="flex items-start gap-3">
-                    <span className="mt-[7px]"><Dot color="#DBBE86" /></span>
+                    <span className="mt-[7px]"><Dot color="var(--color-lime)" /></span>
                     <p className="text-[12.5px] text-ink-2 leading-relaxed">{b}</p>
                   </div>
                 ))}
               </div>
               {answer.recommendation && (
-                <div className="inset-well px-4 py-3.5 border-l-2" style={{ borderLeftColor: "#DBBE86" }}>
-                  <div className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-gold/80 mb-1.5">Recomendação</div>
+                <div className="inset-well px-4 py-3.5 border-l-2" style={{ borderLeftColor: "var(--color-lime)" }}>
+                  <div className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-lime/80 mb-1.5">Recomendação</div>
                   <p className="text-[12.5px] text-ink leading-relaxed">{answer.recommendation}</p>
+                </div>
+              )}
+
+              {/* O aviso fecha toda resposta. O tom do Oráculo é de analista
+                  sênior, e é justamente isso que torna o aviso obrigatório:
+                  texto seguro sobre número inventado viaja fácil demais. */}
+              {answer.disclaimer && (
+                <div
+                  className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-[11px]"
+                  style={{
+                    background: "color-mix(in srgb, var(--color-warn) 9%, transparent)",
+                    border: "1px solid color-mix(in srgb, var(--color-warn) 26%, transparent)",
+                  }}
+                >
+                  <span className="text-[11px] mt-[1px]" style={{ color: "var(--color-warn)" }}>▲</span>
+                  <p className="text-[11px] text-ink-2 leading-relaxed">
+                    {answer.disclaimer}
+                    {answer.source === "motor-local" && " Respondido pelo motor analítico do cockpit."}
+                  </p>
                 </div>
               )}
             </div>
@@ -234,11 +258,12 @@ export default function OraculoHub() {
 
       {/* previsao + simulador */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-4">
-        <Surface delay={60} className="xl:col-span-7 p-6">
+        <Surface
+          data-help="Previsão de receita|Projeção dos próximos meses com banda de confiança, a partir de tendência e sazonalidade da própria série. A banda é parte do número: previsão sem faixa de erro é chute com aparência de certeza." delay={60} className="xl:col-span-7 p-6">
           <PanelHeader
             eyebrow={`Modelo sazonal · erro médio histórico ${fmtPctAbs(look.mape)}`}
             title="Previsão de receita"
-            right={<Badge tone="gold" size="xs">confiança {Math.round(look.confidence)}%</Badge>}
+            right={<Badge tone="lime" size="xs">confiança {Math.round(look.confidence)}%</Badge>}
           />
           <ForecastChart
             histLabels={d.months.slice(m - 17, m + 1)}
@@ -252,21 +277,22 @@ export default function OraculoHub() {
             height={268}
           />
           <div className="mt-5 pt-5 border-t border-line grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Stat label="Pessimista" value={fmtCompact(look.scenarios.pessimista)} color="#D9765F" />
-            <Stat label="Provável" value={fmtCompact(look.scenarios.provavel)} color="#DBBE86" />
-            <Stat label="Otimista" value={fmtCompact(look.scenarios.otimista)} color="#8FB43A" />
-            <Stat label="Momentum 6m" value={fmtPctAbs(look.momentum)} color={look.momentum >= 0 ? "#8FB43A" : "#D9765F"} />
+            <Stat label="Pessimista" value={fmtCompact(look.scenarios.pessimista)} color="var(--color-down)" />
+            <Stat label="Provável" value={fmtCompact(look.scenarios.provavel)} color="var(--color-lime)" />
+            <Stat label="Otimista" value={fmtCompact(look.scenarios.otimista)} color="var(--color-up)" />
+            <Stat label="Momentum 6m" value={fmtPctAbs(look.momentum)} color={look.momentum >= 0 ? "var(--color-up)" : "var(--color-down)"} />
           </div>
         </Surface>
 
-        <Surface delay={100} className="xl:col-span-5 p-6">
+        <Surface
+          data-help="Simulador de cenários|Move preço, volume, desconto e churn e recalcula receita e margem. Usa elasticidade — subir preço reduz volume — para não produzir cenário que só existe no papel." delay={100} className="xl:col-span-5 p-6">
           <PanelHeader eyebrow="Simulação de cenários de rentabilidade" title="E se…" right={<Dots />} />
           <div className="space-y-5">
             {[
-              { label: "Preço praticado", value: priceDelta, set: setPriceDelta, min: -15, max: 15, tone: "#DBBE86", hint: "elasticidade de −0,6% de volume por +1% de preço" },
-              { label: "Volume de vendas", value: volumeDelta, set: setVolumeDelta, min: -25, max: 25, tone: "#8FB43A", hint: "novas contas e expansão" },
-              { label: "Descontos concedidos", value: discountDelta, set: setDiscountDelta, min: -10, max: 20, tone: "#D9765F", hint: "impacto direto na margem" },
-              { label: "Churn", value: churnDelta, set: setChurnDelta, min: -30, max: 30, tone: "#D9A441", hint: "variação da evasão da base" },
+              { label: "Preço praticado", value: priceDelta, set: setPriceDelta, min: -15, max: 15, tone: "var(--color-lime)", hint: "elasticidade de −0,6% de volume por +1% de preço" },
+              { label: "Volume de vendas", value: volumeDelta, set: setVolumeDelta, min: -25, max: 25, tone: "var(--color-up)", hint: "novas contas e expansão" },
+              { label: "Descontos concedidos", value: discountDelta, set: setDiscountDelta, min: -10, max: 20, tone: "var(--color-down)", hint: "impacto direto na margem" },
+              { label: "Churn", value: churnDelta, set: setChurnDelta, min: -30, max: 30, tone: "var(--color-warn)", hint: "variação da evasão da base" },
             ].map((s) => (
               <div key={s.label}>
                 <div className="flex items-center justify-between gap-3 mb-2">
@@ -279,7 +305,7 @@ export default function OraculoHub() {
                   type="range" min={s.min} max={s.max} step={1} value={s.value}
                   onChange={(e) => s.set(Number(e.target.value))}
                   className="w-full h-1.5 rounded-full appearance-none cursor-pointer"
-                  style={{ background: `linear-gradient(90deg, ${s.tone}55, ${s.tone})` }}
+                  style={{ background: `linear-gradient(90deg, ${alpha(s.tone, 33)}, ${s.tone})` }}
                 />
                 <div className="text-[9.5px] text-ink-4 mt-1.5">{s.hint}</div>
               </div>
@@ -290,17 +316,17 @@ export default function OraculoHub() {
             <div className="inset-well px-3 py-3 text-center">
               <div className="text-[9px] uppercase tracking-[0.14em] text-ink-4 mb-1.5">Receita ano</div>
               <div className="text-[14px] font-semibold tnum text-ink">{fmtCompact(sim.revenue)}</div>
-              <div className="text-[10px] tnum mt-1" style={{ color: sim.delta >= 0 ? "#8FB43A" : "#D9765F" }}>{fmtPctAbs(sim.delta)}</div>
+              <div className="text-[10px] tnum mt-1" style={{ color: sim.delta >= 0 ? "var(--color-up)" : "var(--color-down)" }}>{fmtPctAbs(sim.delta)}</div>
             </div>
             <div className="inset-well px-3 py-3 text-center">
               <div className="text-[9px] uppercase tracking-[0.14em] text-ink-4 mb-1.5">Margem</div>
               <div className="text-[14px] font-semibold tnum text-ink">{fmtPctAbs(sim.margin)}</div>
-              <div className="text-[10px] tnum mt-1" style={{ color: sim.marginDelta >= 0 ? "#8FB43A" : "#D9765F" }}>{fmtPctAbs(sim.marginDelta)} p.p.</div>
+              <div className="text-[10px] tnum mt-1" style={{ color: sim.marginDelta >= 0 ? "var(--color-up)" : "var(--color-down)" }}>{fmtPctAbs(sim.marginDelta)} p.p.</div>
             </div>
             <div className="inset-well px-3 py-3 text-center">
               <div className="text-[9px] uppercase tracking-[0.14em] text-ink-4 mb-1.5">Resultado</div>
               <div className="text-[14px] font-semibold tnum text-ink">{fmtCompact(sim.result)}</div>
-              <div className="text-[10px] tnum mt-1" style={{ color: sim.result >= sim.resultBase ? "#8FB43A" : "#D9765F" }}>
+              <div className="text-[10px] tnum mt-1" style={{ color: sim.result >= sim.resultBase ? "var(--color-up)" : "var(--color-down)" }}>
                 {fmtCompact(sim.result - sim.resultBase)}
               </div>
             </div>
@@ -308,7 +334,7 @@ export default function OraculoHub() {
 
           <button
             onClick={() => { setPriceDelta(0); setVolumeDelta(0); setDiscountDelta(0); setChurnDelta(0); }}
-            className="mt-4 w-full chip py-2.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink-3 hover:text-gold transition-colors"
+            className="mt-4 w-full chip py-2.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink-3 hover:text-lime transition-colors"
           >
             Restaurar cenário base
           </button>
@@ -317,14 +343,15 @@ export default function OraculoHub() {
 
       {/* painel de valor em jogo */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-4">
-        <Surface delay={140} className="xl:col-span-3 p-6">
+        <Surface
+          data-help="Diagnóstico|O que o motor encontrou fora do padrão, ordenado por valor em jogo. Cada item traz a evidência que o sustenta e quem responde por ele." delay={140} className="xl:col-span-3 p-6">
           <PanelHeader eyebrow="Diagnóstico consolidado" title="Valor em jogo" dense />
           <div className="flex justify-center py-3">
             <Gauge
               value={Math.min(100, (totalImpact / (kpi.revenueYtd || 1)) * 100)}
               label={fmtCompact(totalImpact)}
               sub="Total mapeado"
-              color="#DBBE86"
+              color="var(--color-lime)"
               size={152}
             />
           </div>
@@ -344,7 +371,8 @@ export default function OraculoHub() {
           </div>
         </Surface>
 
-        <Surface delay={180} className="xl:col-span-5 p-6">
+        <Surface
+          data-help="Alertas|Condições que passaram do limite definido na metodologia. Diferente do diagnóstico, aqui não há interpretação: é regra objetiva disparando." delay={180} className="xl:col-span-5 p-6">
           <PanelHeader eyebrow="Indicadores de alerta" title="Termômetro executivo" dense />
           <div className="grid grid-cols-2 gap-4">
             {[
@@ -356,21 +384,22 @@ export default function OraculoHub() {
               <div key={x.label} className="inset-well p-4">
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">{x.label}</span>
-                  <span style={{ color: x.good ? "#8FB43A" : "#D9765F" }}>{x.icon}</span>
+                  <span style={{ color: x.good ? "var(--color-up)" : "var(--color-down)" }}>{x.icon}</span>
                 </div>
                 <div className="text-[20px] font-semibold tnum text-ink mb-2.5">{x.fmt}</div>
-                <Meter value={Math.max(0, Math.min(100, x.value))} color={x.good ? "#8FB43A" : "#D9765F"} height={4} delay={i * 90} />
+                <Meter value={Math.max(0, Math.min(100, x.value))} color={x.good ? "var(--color-up)" : "var(--color-down)"} height={4} delay={i * 90} />
               </div>
             ))}
           </div>
           <div className="mt-4 pt-4 border-t border-line grid grid-cols-3 gap-3">
-            <Stat label="Receita em risco" value={fmtCompact(kpi.revenueAtRisk)} color="#D9765F" />
-            <Stat label="Vencido" value={fmtCompact(kpi.arOverdue)} color="#D9A441" />
-            <Stat label="Projeção do ano" value={fmtCompact(look.yearProjection)} color="#8FB43A" />
+            <Stat label="Receita em risco" value={fmtCompact(kpi.revenueAtRisk)} color="var(--color-down)" />
+            <Stat label="Vencido" value={fmtCompact(kpi.arOverdue)} color="var(--color-warn)" />
+            <Stat label="Projeção do ano" value={fmtCompact(look.yearProjection)} color="var(--color-up)" />
           </div>
         </Surface>
 
-        <Surface delay={220} className="xl:col-span-4 p-6">
+        <Surface
+          data-help="Fila operacional|As ações concretas da semana, ordenadas por valor. É a tradução do diagnóstico em coisas que alguém precisa fazer." delay={220} className="xl:col-span-4 p-6">
           <PanelHeader
             eyebrow="Fila operacional"
             title="Alertas ativos"
@@ -392,7 +421,7 @@ export default function OraculoHub() {
       <div className="flex items-center gap-1.5 p-1 chip w-fit mb-5 flex-wrap">
         {SEV_FILTERS.map((f) => (
           <button key={f.id} onClick={() => setSev(f.id)} data-active={sev === f.id}
-            className="tab-pill px-3.5 py-2 text-[10.5px] font-medium text-ink-2 data-[active=true]:text-[#1B140A] whitespace-nowrap">
+            className="tab-pill px-3.5 py-2 text-[10.5px] font-medium text-ink-2 data-[active=true]:text-[#0C1A08] whitespace-nowrap">
             {f.label}
           </button>
         ))}
@@ -401,9 +430,10 @@ export default function OraculoHub() {
         {filtered.map((i, idx) => <InsightCard key={i.id} insight={i} delay={idx * 45} />)}
       </div>
 
-      <Surface delay={100} className="p-5 mt-6">
+      <Surface
+          data-help="Governança do Oráculo|Como a pergunta é tratada antes de virar resposta: a entrada é sanitizada, tentativa de injeção é bloqueada e a identidade técnica nunca é revelada. Os números saem sempre do motor local, nunca do modelo de linguagem." delay={100} className="p-5 mt-6">
         <div className="flex items-start gap-3">
-          <span className="text-gold/70 mt-0.5"><IconShield /></span>
+          <span className="text-lime/70 mt-0.5"><IconShield /></span>
           <div className="text-[11.5px] text-ink-3 leading-relaxed">
             <strong className="text-ink-2">Governança do Oráculo.</strong> Todas as previsões e scores são calculados por
             modelos determinísticos e auditáveis executados no próprio cockpit — Holt-Winters sazonal para receita, modelo

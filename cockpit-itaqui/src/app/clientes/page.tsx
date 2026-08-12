@@ -19,17 +19,18 @@ import { UNITS, UNIT_MAP } from "@/lib/data";
 import { fmtCompact, fmtPctAbs } from "@/lib/format";
 import { IconUsers, IconTarget, IconLayers, IconShield } from "@/components/shell/Icons";
 import type { UnitId } from "@/lib/types";
+import { alpha } from "@/lib/theme";
 
 export default function ClientesHub() {
-  const { scope, dataset: d } = useScope();
+  const { scope, dataset: d, win } = useScope();
   const m = d.currentMonth;
   const color = scopeColor(scope);
   const [seg, setSeg] = useState<string>("todos");
 
-  const kpi = useMemo(() => headline(d, scope), [d, scope]);
-  const con = useMemo(() => concentration(d, scope), [d, scope]);
-  const rows = useMemo(() => clientTable(d, scope), [d, scope]);
-  const ue = useMemo(() => unitEconomics(d, scope), [d, scope]);
+  const kpi = useMemo(() => headline(d, scope, win), [d, scope, win]);
+  const con = useMemo(() => concentration(d, scope, win), [d, scope, win]);
+  const rows = useMemo(() => clientTable(d, scope, win), [d, scope, win]);
+  const ue = useMemo(() => unitEconomics(d, scope, win), [d, scope, win]);
   const insights = useMemo(() => generateInsights(d, scope).filter((i) => ["Concentração", "Cross-sell", "Rentabilidade"].includes(i.domain)), [d, scope]);
 
   const arpaByUnit = useMemo(() => Object.fromEntries(UNITS.map((u) => {
@@ -71,7 +72,7 @@ export default function ClientesHub() {
   const byPorte = useMemo(() => {
     const map = new Map<string, number>();
     for (const r of rows) map.set(r.client.porte, (map.get(r.client.porte) ?? 0) + r.revenue12);
-    return [...map.entries()].map(([label, value], i) => ({ label, value, color: ["#DBBE86", "#8FB43A", "#7FA9D8"][i % 3] }));
+    return [...map.entries()].map(([label, value], i) => ({ label, value, color: ["var(--color-lime)", "var(--color-up)", "var(--color-instituto)"][i % 3] }));
   }, [rows]);
 
   const bySector = useMemo(() => {
@@ -84,9 +85,9 @@ export default function ClientesHub() {
     { key: "n", head: "#", width: "34px", render: (_r, i) => <span className="tnum text-ink-4 text-[11px]">{String(i + 1).padStart(2, "0")}</span> },
     { key: "name", head: "Cliente / grupo econômico", render: (r) => (
       <div className="min-w-0">
-        <div className="text-[12px] text-ink truncate group-hover:text-gold transition-colors flex items-center gap-2">
+        <div className="text-[12px] text-ink truncate group-hover:text-lime transition-colors flex items-center gap-2">
           {r.client.name}
-          {r.client.trienio && <Badge tone="gold" size="xs">triênio</Badge>}
+          {r.client.trienio && <Badge tone="lime" size="xs">triênio</Badge>}
         </div>
         <div className="text-[10px] text-ink-4 truncate">{r.client.sector} · {r.client.segment} · {r.client.porte}</div>
       </div>
@@ -102,24 +103,24 @@ export default function ClientesHub() {
     ) },
     { key: "rev", head: "Receita", align: "right", render: (r) => <span className="tnum font-semibold text-ink">{fmtCompact(r.revenue12)}</span> },
     { key: "grp", head: "No grupo", align: "right", render: (r) => (
-      <span className="tnum" style={{ color: r.revenueGroup > r.revenue12 * 1.05 ? "#8FB43A" : "#7E877C" }}>{fmtCompact(r.revenueGroup)}</span>
+      <span className="tnum" style={{ color: r.revenueGroup > r.revenue12 * 1.05 ? "var(--color-up)" : "var(--color-ink-3)" }}>{fmtCompact(r.revenueGroup)}</span>
     ) },
     { key: "mg", head: "Margem", align: "right", render: (r) => (
-      <span className="tnum font-semibold" style={{ color: r.marginPct >= 50 ? "#8FB43A" : r.marginPct >= 35 ? "#D9A441" : "#D9765F" }}>{fmtPctAbs(r.marginPct)}</span>
+      <span className="tnum font-semibold" style={{ color: r.marginPct >= 50 ? "var(--color-up)" : r.marginPct >= 35 ? "var(--color-warn)" : "var(--color-down)" }}>{fmtPctAbs(r.marginPct)}</span>
     ) },
     { key: "ltv", head: "LTV", align: "right", render: (r) => <span className="tnum text-ink-2">{fmtCompact(r.ltv)}</span> },
     { key: "ar", head: "Em aberto", align: "right", render: (r) => (
-      <span className="tnum" style={{ color: r.arOverdue > 0 ? "#D9765F" : "#7E877C" }}>{fmtCompact(r.arOpen)}</span>
+      <span className="tnum" style={{ color: r.arOverdue > 0 ? "var(--color-down)" : "var(--color-ink-3)" }}>{fmtCompact(r.arOpen)}</span>
     ) },
     { key: "prob", head: "Prob. renov.", align: "right", render: (r) => (
       <div className="flex items-center justify-end gap-2">
-        <div className="w-[46px]"><Meter value={r.renewalProb} color={r.renewalProb >= 70 ? "#8FB43A" : r.renewalProb >= 45 ? "#D9A441" : "#D9765F"} height={4} /></div>
+        <div className="w-[46px]"><Meter value={r.renewalProb} color={r.renewalProb >= 70 ? "var(--color-up)" : r.renewalProb >= 45 ? "var(--color-warn)" : "var(--color-down)"} height={4} /></div>
         <span className="tnum text-[11px] text-ink-2 w-[30px]">{Math.round(r.renewalProb)}%</span>
       </div>
     ) },
     { key: "risk", head: "Risco churn", align: "right", render: (r) => (
       <span className="text-[10px] font-semibold uppercase tracking-[0.1em]"
-        style={{ color: r.churnRisk >= 62 ? "#D9765F" : r.churnRisk >= 42 ? "#D9A441" : "#8FB43A" }}>
+        style={{ color: r.churnRisk >= 62 ? "var(--color-down)" : r.churnRisk >= 42 ? "var(--color-warn)" : "var(--color-up)" }}>
         {r.churnRisk >= 62 ? "Alto" : r.churnRisk >= 42 ? "Médio" : "Baixo"}
       </span>
     ) },
@@ -132,15 +133,16 @@ export default function ClientesHub() {
     >
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-4">
         <KpiCard label="Clientes ativos" value={String(kpi.clients)} deltaLabel={`${con.multiUnitClients} multi-unidade`} color={color} icon={<IconUsers />} />
-        <KpiCard label="Concentração top 10" value={fmtPctAbs(con.top10Share)} deltaLabel={`top 5 ${fmtPctAbs(con.top5Share)}`} color={con.top10Share > 55 ? "#D9765F" : "#D9A441"} delay={50} icon={<IconShield />} />
-        <KpiCard label="Clientes para 80%" value={String(con.clientsFor80)} deltaLabel="curva de Pareto" color="#8FB43A" delay={100} icon={<IconTarget />} />
-        <KpiCard label="Índice HHI" value={String(Math.round(con.hhi))} deltaLabel={con.hhi > 1500 ? "concentrado" : "pulverizado"} color={con.hhi > 1500 ? "#D9765F" : "#8FB43A"} delay={150} />
-        <KpiCard label="ARPA" value={fmtCompact(ue.arpa)} deltaLabel={`LTV ${fmtCompact(ue.ltv)}`} color="#7FA9D8" delay={200} icon={<IconLayers />} />
-        <KpiCard label="Clientes de triênio" value={String(con.trienioClients)} deltaLabel={fmtCompact(con.trienioRevenue)} color="#DBBE86" delay={250} />
+        <KpiCard label="Concentração top 10" value={fmtPctAbs(con.top10Share)} deltaLabel={`top 5 ${fmtPctAbs(con.top5Share)}`} color={con.top10Share > 55 ? "var(--color-down)" : "var(--color-warn)"} delay={50} icon={<IconShield />} />
+        <KpiCard label="Clientes para 80%" value={String(con.clientsFor80)} deltaLabel="curva de Pareto" color="var(--color-up)" delay={100} icon={<IconTarget />} />
+        <KpiCard label="Índice HHI" value={String(Math.round(con.hhi))} deltaLabel={con.hhi > 1500 ? "concentrado" : "pulverizado"} color={con.hhi > 1500 ? "var(--color-down)" : "var(--color-up)"} delay={150} />
+        <KpiCard label="ARPA" value={fmtCompact(ue.arpa)} deltaLabel={`LTV ${fmtCompact(ue.ltv)}`} color="var(--color-instituto)" delay={200} icon={<IconLayers />} />
+        <KpiCard label="Clientes de triênio" value={String(con.trienioClients)} deltaLabel={fmtCompact(con.trienioRevenue)} color="var(--color-lime)" delay={250} />
       </div>
 
       {/* pareto */}
-      <Surface delay={80} className="p-6 mb-4">
+      <Surface
+          data-help="Concentração de receita|Quanto do faturamento depende de poucos clientes. Mostra quantas contas somam 80% da receita — quanto menos contas, mais o ano depende de conversas individuais correrem bem." delay={80} className="p-6 mb-4">
         <PanelHeader
           eyebrow="Risco de dependência · receita contratada"
           title="Curva de Pareto de clientes"
@@ -156,16 +158,17 @@ export default function ClientesHub() {
         <ParetoChart items={con.curve} height={306} color={color} limit={24} />
         <div className="mt-4 pt-4 border-t border-line grid grid-cols-2 md:grid-cols-5 gap-4">
           <Stat label="Top 5" value={fmtPctAbs(con.top5Share)} />
-          <Stat label="Top 10" value={fmtPctAbs(con.top10Share)} color="#D9A441" />
+          <Stat label="Top 10" value={fmtPctAbs(con.top10Share)} color="var(--color-warn)" />
           <Stat label="Top 20" value={fmtPctAbs(con.top20Share)} />
-          <Stat label="Cauda longa" value={fmtPctAbs(100 - con.top20Share)} hint="fora do top 20" color="#8FB43A" />
+          <Stat label="Cauda longa" value={fmtPctAbs(100 - con.top20Share)} hint="fora do top 20" color="var(--color-up)" />
           <Stat label="HHI" value={String(Math.round(con.hhi))} hint=">1.500 = concentrado" />
         </div>
       </Surface>
 
       {/* cross-sell heatmap + segmentos */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-4">
-        <Surface delay={120} className="xl:col-span-5 p-6">
+        <Surface
+          data-help="Cross-sell entre unidades|Clientes que compram de mais de uma empresa do grupo. É a métrica que justifica o grupo existir como grupo: conta atendida por duas unidades sai muito menos que conta atendida por uma." delay={120} className="xl:col-span-5 p-6">
           <PanelHeader eyebrow="Clientes compartilhados" title="Matriz de penetração entre unidades" right={<Dots />} />
           <Heatmap
             rows={UNITS.map((u) => u.short)}
@@ -178,7 +181,8 @@ export default function ClientesHub() {
           </p>
         </Surface>
 
-        <Surface delay={160} className="xl:col-span-4 p-6">
+        <Surface
+          data-help="Rentabilidade por segmento|Contribuição por perfil de cliente. Serve para checar se o esforço comercial está indo para onde a margem está, e não apenas para onde o volume está." delay={160} className="xl:col-span-4 p-6">
           <PanelHeader eyebrow="Rentabilidade por perfil" title="Segmento e porte" right={<Dots />} />
           <div className="space-y-3 mb-5">
             {bySegment.map((s, i) => (
@@ -187,7 +191,7 @@ export default function ClientesHub() {
                   <span className="text-[11.5px] text-ink-2">{s.label}</span>
                   <span className="text-[11.5px] font-semibold tnum text-ink">{fmtCompact(s.rev)}</span>
                 </div>
-                <Meter value={s.pct} color={s.pct >= 50 ? "#8FB43A" : s.pct >= 35 ? "#D9A441" : "#D9765F"} height={4} delay={i * 80} />
+                <Meter value={s.pct} color={s.pct >= 50 ? "var(--color-up)" : s.pct >= 35 ? "var(--color-warn)" : "var(--color-down)"} height={4} delay={i * 80} />
                 <div className="flex justify-between mt-1.5 text-[9.5px] uppercase tracking-[0.12em] text-ink-4">
                   <span>{s.n} clientes</span>
                   <span className="tnum">margem {fmtPctAbs(s.pct)}</span>
@@ -201,7 +205,8 @@ export default function ClientesHub() {
           </div>
         </Surface>
 
-        <Surface delay={200} className="xl:col-span-3 p-6">
+        <Surface
+          data-help="Distribuição por setor|Concentração da carteira por setor da economia. Dependência setorial é risco correlacionado: um ciclo ruim atinge vários clientes ao mesmo tempo." delay={200} className="xl:col-span-3 p-6">
           <PanelHeader eyebrow="Distribuição setorial" title="Top setores" right={<Dots />} dense />
           <HBars items={bySector} showPct />
           <div className="mt-5 pt-4 border-t border-line flex justify-center">
@@ -209,7 +214,7 @@ export default function ClientesHub() {
               value={100 - con.top10Share}
               label={fmtPctAbs(100 - con.top10Share)}
               sub="Diversificação"
-              color={con.top10Share > 55 ? "#D9765F" : "#8FB43A"}
+              color={con.top10Share > 55 ? "var(--color-down)" : "var(--color-up)"}
               size={132}
             />
           </div>
@@ -217,7 +222,8 @@ export default function ClientesHub() {
       </div>
 
       {/* tabela de clientes */}
-      <Surface delay={240} className="p-6 mb-4">
+      <Surface
+          data-help="Ranking de clientes|As contas ordenadas por receita na janela, com contribuição, exposição em aberto e risco de saída. O valor é rateado pelos meses de vigência dentro do período." delay={240} className="p-6 mb-4">
         <PanelHeader
           eyebrow={`${filtered.length} contas · receita contratada, margem, exposição e risco`}
           title="Ranking de clientes"
@@ -225,7 +231,7 @@ export default function ClientesHub() {
             <div className="flex items-center gap-1.5 p-1 chip flex-wrap">
               {segments.map((s) => (
                 <button key={s} onClick={() => setSeg(s)} data-active={seg === s}
-                  className="tab-pill px-3 py-1.5 text-[10.5px] font-medium text-ink-2 data-[active=true]:text-[#1B140A] whitespace-nowrap">
+                  className="tab-pill px-3 py-1.5 text-[10.5px] font-medium text-ink-2 data-[active=true]:text-[#0C1A08] whitespace-nowrap">
                   {s === "todos" ? "Todos" : s}
                 </button>
               ))}
@@ -242,11 +248,12 @@ export default function ClientesHub() {
         sub="Cruzamento entre potencial de receita e propensão de conversão — a fila que o time comercial deve atacar primeiro."
       />
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-4">
-        <Surface delay={60} className="xl:col-span-7 p-6">
+        <Surface
+          data-help="Oportunidade de cross-sell|Contas que já confiam em uma unidade e não compram das outras. É a lista de conversas mais baratas de ter, porque a relação já existe e o risco de entrada é baixo." delay={60} className="xl:col-span-7 p-6">
           <PanelHeader
             eyebrow="Clientes ativos em uma unidade, ausentes em outra"
             title="Cross-sell entre unidades"
-            right={<Badge tone="gold" size="xs">{fmtCompact(crossOpps.reduce((s, x) => s + x.best.potential, 0))} de potencial</Badge>}
+            right={<Badge tone="lime" size="xs">{fmtCompact(crossOpps.reduce((s, x) => s + x.best.potential, 0))} de potencial</Badge>}
           />
           <div className="space-y-2 max-h-[420px] overflow-auto -mx-1 px-1">
             {crossOpps.map((x, i) => {
@@ -254,7 +261,7 @@ export default function ClientesHub() {
               return (
                 <div key={x.row.client.id} className="inset-well px-4 py-3 flex items-center gap-4">
                   <span className="w-7 h-7 rounded-[9px] grid place-items-center text-[9.5px] font-bold shrink-0"
-                    style={{ background: `${u.color}1F`, color: u.color, border: `1px solid ${u.color}3A` }}>
+                    style={{ background: `${alpha(u.color, 12)}`, color: u.color, border: `1px solid ${alpha(u.color, 23)}` }}>
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -277,7 +284,8 @@ export default function ClientesHub() {
           </div>
         </Surface>
 
-        <Surface delay={100} className="xl:col-span-5 p-6">
+        <Surface
+          data-help="Espaço para ticket|Contas com relacionamento saudável e ticket abaixo do padrão do seu segmento. É onde um aumento de preço encontra menos resistência." delay={100} className="xl:col-span-5 p-6">
           <PanelHeader eyebrow="Espaço para aumento de ticket" title="Upsell na mesma unidade" right={<Dots />} />
           <div className="space-y-2 max-h-[420px] overflow-auto -mx-1 px-1">
             {upsellOpps.map((r, i) => {
@@ -289,7 +297,7 @@ export default function ClientesHub() {
                     <span className="text-[12px] font-semibold tnum text-moss">{fmtCompact(gap)}</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="flex-1"><Meter value={(r.revenue12 / (ue.arpa || 1)) * 100} color="#8FB43A" height={4} delay={i * 60} /></div>
+                    <div className="flex-1"><Meter value={(r.revenue12 / (ue.arpa || 1)) * 100} color="var(--color-up)" height={4} delay={i * 60} /></div>
                     <span className="text-[9.5px] uppercase tracking-[0.12em] text-ink-4 shrink-0">
                       {fmtCompact(r.revenue12)} de {fmtCompact(ue.arpa)}
                     </span>
@@ -318,7 +326,8 @@ export default function ClientesHub() {
               const used = s.usedForum + s.usedDistrito + s.usedInstituto;
               const pct = (used / s.granted) * 100;
               return (
-                <Surface key={s.id} delay={i * 50} className="p-5">
+                <Surface
+          data-help="Segmento de cliente|Receita, margem e retenção de um perfil da carteira. Comparar segmentos mostra onde o esforço comercial rende mais por real investido." key={s.id} delay={i * 50} className="p-5">
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div>
                       <div className="text-[13px] font-semibold text-ink">{s.name}</div>
@@ -328,9 +337,9 @@ export default function ClientesHub() {
                   </div>
                   <div className="inset-well h-[9px] overflow-hidden flex mb-3">
                     {[
-                      { v: s.usedForum, c: "#DBBE86" },
-                      { v: s.usedDistrito, c: "#8FB43A" },
-                      { v: s.usedInstituto, c: "#7FA9D8" },
+                      { v: s.usedForum, c: "var(--color-lime)" },
+                      { v: s.usedDistrito, c: "var(--color-up)" },
+                      { v: s.usedInstituto, c: "var(--color-instituto)" },
                     ].map((seg2, k) => (
                       <div key={k} className="h-full bar-grow origin-left"
                         style={{ width: `${(seg2.v / s.granted) * 100}%`, background: seg2.c, animationDelay: `${i * 60 + k * 80}ms` }} />
@@ -338,9 +347,9 @@ export default function ClientesHub() {
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-center">
                     {[
-                      { l: "Forum", v: s.usedForum, c: "#DBBE86" },
-                      { l: "Distrito", v: s.usedDistrito, c: "#8FB43A" },
-                      { l: "Instituto", v: s.usedInstituto, c: "#7FA9D8" },
+                      { l: "Forum", v: s.usedForum, c: "var(--color-lime)" },
+                      { l: "Distrito", v: s.usedDistrito, c: "var(--color-up)" },
+                      { l: "Instituto", v: s.usedInstituto, c: "var(--color-instituto)" },
                     ].map((x) => (
                       <div key={x.l}>
                         <div className="text-[9px] uppercase tracking-[0.12em] text-ink-4">{x.l}</div>
@@ -354,7 +363,7 @@ export default function ClientesHub() {
                   </div>
                   <div className="mt-2 flex items-center gap-2">
                     <span className="text-[9.5px] uppercase tracking-[0.12em] text-ink-4">Tração</span>
-                    <div className="flex-1"><Meter value={s.traction} color="#35A98A" height={3} delay={i * 70} /></div>
+                    <div className="flex-1"><Meter value={s.traction} color="var(--color-invest)" height={3} delay={i * 70} /></div>
                     <span className="text-[10px] tnum text-ink-3">{s.traction}</span>
                   </div>
                 </Surface>

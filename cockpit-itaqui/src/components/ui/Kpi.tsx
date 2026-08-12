@@ -20,7 +20,7 @@ export function Delta({ value, invert = false, suffix = "" }: { value: number; i
 }
 
 export function KpiCard({
-  label, value, delta, deltaLabel, invert, series, color = "#DBBE86", hint, icon, delay = 0, footer, brief,
+  label, value, delta, deltaLabel, invert, series, color = "var(--color-lime)", hint, icon, delay = 0, footer, brief,
 }: {
   label: string;
   value: string;

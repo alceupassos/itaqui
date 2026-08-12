@@ -136,7 +136,7 @@ export default function LoginPage() {
         playsInline
         preload="auto"
         aria-hidden
-        poster="/textures/hero-gold.png"
+        poster="/textures/hero-lime.png"
       >
         <source src="/video/login-loop.mp4" type="video/mp4" />
       </video>
@@ -161,15 +161,15 @@ export default function LoginPage() {
                 width: 62,
                 height: 62,
                 borderRadius: 20,
-                border: "1px solid rgba(219,190,134,.30)",
-                background: "radial-gradient(circle at 34% 26%, rgba(219,190,134,.16), rgba(0,0,0,.55))",
-                boxShadow: "inset 0 1px 0 rgba(255,255,255,.12), 0 0 44px -12px rgba(219,190,134,.85)",
+                border: "1px solid rgba(209, 249, 92,.30)",
+                background: "radial-gradient(circle at 34% 26%, rgba(209, 249, 92,.16), rgba(0,0,0,.55))",
+                boxShadow: "inset 0 1px 0 rgba(255,255,255,.12), 0 0 44px -12px rgba(209, 249, 92,.85)",
               }}
             >
               <ItaquiGlyph size={30} />
             </span>
             <ItaquiMark height={26} />
-            <div className="text-[9px] font-semibold tracking-[0.34em] text-gold/70 mt-3">
+            <div className="text-[9px] font-semibold tracking-[0.34em] text-lime/70 mt-3">
               COCKPIT DO CEO
             </div>
           </div>
@@ -178,7 +178,7 @@ export default function LoginPage() {
             {/* passos */}
             <div className="flex items-center gap-3 mb-7">
               <StepDot active={step === "credentials"} done={step === "totp"} label="Credenciais" />
-              <span className="flex-1 h-[1px]" style={{ background: step === "totp" ? "rgba(219,190,134,.5)" : "rgba(255,255,255,.08)" }} />
+              <span className="flex-1 h-[1px]" style={{ background: step === "totp" ? "rgba(209, 249, 92,.5)" : "rgba(255,255,255,.08)" }} />
               <StepDot active={step === "totp"} done={false} label="Verificação" />
             </div>
 
@@ -243,20 +243,20 @@ export default function LoginPage() {
                       autoComplete={i === 0 ? "one-time-code" : "off"}
                       maxLength={6}
                       aria-label={`Dígito ${i + 1}`}
-                      className="inset-well text-center outline-none text-[20px] font-semibold tnum text-ink transition-all focus:ring-1 focus:ring-gold/50"
-                      style={{ width: 52, height: 60, caretColor: "#DBBE86" }}
+                      className="inset-well text-center outline-none text-[20px] font-semibold tnum text-ink transition-all focus:ring-1 focus:ring-lime/50"
+                      style={{ width: 52, height: 60, caretColor: "var(--color-lime)" }}
                     />
                   ))}
                 </div>
 
                 <div className="flex items-center justify-between mb-5 text-[11px]">
                   <span className="text-ink-3">
-                    Expira em <span className="tnum text-gold">{mmss}</span>
+                    Expira em <span className="tnum text-lime">{mmss}</span>
                   </span>
                   <button
                     type="button"
                     onClick={() => { setStep("credentials"); setDigits(["", "", "", "", "", ""]); setError(null); }}
-                    className="text-ink-3 hover:text-gold transition-colors"
+                    className="text-ink-3 hover:text-lime transition-colors"
                   >
                     Usar outra conta
                   </button>
@@ -289,7 +289,7 @@ export default function LoginPage() {
 /* ------------------------------------------------------------------ peças */
 
 function StepDot({ active, done, label }: { active: boolean; done: boolean; label: string }) {
-  const color = active || done ? "#DBBE86" : "#4E574C";
+  const color = active || done ? "var(--color-lime)" : "#3C5044";
   return (
     <span className="flex items-center gap-2">
       <span
@@ -298,7 +298,7 @@ function StepDot({ active, done, label }: { active: boolean; done: boolean; labe
       />
       <span
         className="text-[9px] font-semibold uppercase tracking-[0.18em]"
-        style={{ color: active || done ? "#C3C7BB" : "#4E574C" }}
+        style={{ color: active || done ? "var(--color-ink-2)" : "#3C5044" }}
       >
         {label}
       </span>
@@ -313,7 +313,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
         <span className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-ink-3">{label}</span>
         {hint && <span className="text-[9.5px] text-warn">{hint}</span>}
       </span>
-      <span className="inset-well flex items-center px-4 py-3 transition-all focus-within:ring-1 focus-within:ring-gold/40">
+      <span className="inset-well flex items-center px-4 py-3 transition-all focus-within:ring-1 focus-within:ring-lime/40">
         {children}
       </span>
     </label>
@@ -325,7 +325,7 @@ function ErrorBox({ message, countdown }: { message: string; countdown: number }
     <div
       role="alert"
       className="mb-4 px-4 py-3 rounded-[12px] animate-rise"
-      style={{ background: "rgba(217,118,95,.10)", border: "1px solid rgba(217,118,95,.28)" }}
+      style={{ background: "rgba(224,112,90,.10)", border: "1px solid rgba(224,112,90,.28)" }}
     >
       <div className="text-[12px] text-down leading-relaxed">{message}</div>
       {countdown > 0 && (
@@ -347,9 +347,9 @@ function SubmitButton({
       disabled={busy || disabled}
       className="w-full py-3.5 rounded-[13px] text-[12px] font-semibold uppercase tracking-[0.16em] transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-105 active:scale-[.99]"
       style={{
-        background: "linear-gradient(180deg, #F2E0BC, #C9A96C)",
-        color: "#1B140A",
-        boxShadow: "inset 0 1px 0 rgba(255,255,255,.6), 0 10px 26px -12px rgba(219,190,134,.75)",
+        background: "linear-gradient(180deg, #E8FFA8, #A6DC49)",
+        color: "#0C1A08",
+        boxShadow: "inset 0 1px 0 rgba(255,255,255,.6), 0 10px 26px -12px rgba(209, 249, 92,.75)",
       }}
     >
       {busy ? "Verificando…" : children}

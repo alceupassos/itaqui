@@ -1,18 +1,23 @@
 @import "tailwindcss";
 
 @theme {
-  /* ---- Paleta Itaqui (extraida de grupoitaqui / distrito / itforum) em modo dark ---- */
-  --color-void: #060907;
-  --color-base: #090D0B;
-  --color-panel: #0E1512;
-  --color-panel-2: #131C17;
-  --color-line: rgba(218, 197, 167, 0.09);
-  --color-line-strong: rgba(218, 197, 167, 0.17);
+  /* ---------------------------------------------------------------------
+     Paleta Itaqui V2 — verde-limao sobre verde-mata.
+     O limao #D1F95C vem do simbolo oficial (logoitforum1.svg); os verdes
+     profundos derivam do #193625 e do teal #163C43 de grupoitaqui.com.br.
+     E a unica cor luminosa da tela: e assim que a marca aparece.
+     --------------------------------------------------------------------- */
+  --color-void: #050B07;
+  --color-base: #071009;
+  --color-panel: #0A1610;
+  --color-panel-2: #0E2016;
+  --color-line: rgba(164, 214, 96, 0.08);
+  --color-line-strong: rgba(164, 214, 96, 0.16);
 
-  /* areia / dourado Itaqui — #dac5a7 e #654422 */
-  --color-gold: #DBBE86;
-  --color-gold-soft: #F2E0BC;
-  --color-gold-deep: #A87F3F;
+  /* acento — verde-limao Itaqui */
+  --color-lime: #D1F95C;
+  --color-lime-soft: #E8FFA8;
+  --color-lime-deep: #7FA524;
   --color-earth: #654422;
 
   /* verdes da Mata Atlantica — #465907 e #193625 */
@@ -22,19 +27,21 @@
   --color-teal: #2E7F79;
   --color-teal-deep: #163C43;
 
-  --color-ink: #F9F5EB;
-  --color-ink-2: #C3C7BB;
-  --color-ink-3: #7E877C;
-  --color-ink-4: #4E574C;
+  --color-ink: #F2F7EA;
+  --color-ink-2: #9DB09B;
+  --color-ink-3: #63786A;
+  --color-ink-4: #3C5044;
 
-  --color-forum: #DBBE86;
-  --color-instituto: #7FA9D8;
-  --color-distrito: #8FB43A;
-  --color-invest: #35A98A;
+  /* uma cor por unidade, todas dentro da familia verde/teal e
+     separadas o bastante em matiz para nao se confundirem */
+  --color-forum: #D1F95C;
+  --color-instituto: #6FC9E0;
+  --color-distrito: #86C544;
+  --color-invest: #3FBF95;
 
-  --color-up: #62B34A;
-  --color-down: #D9765F;
-  --color-warn: #D9A441;
+  --color-up: #8FD44A;
+  --color-down: #E0705A;
+  --color-warn: #E8B33C;
 
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
@@ -44,98 +51,157 @@
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-1: rgba(219, 190, 134, 0.11);
-  --bg-2: rgba(46, 127, 121, 0.10);
-  --bg-3: rgba(70, 89, 7, 0.14);
-  --bg-4: rgba(25, 54, 37, 0.35);
-  --bg-base: linear-gradient(180deg, #0A100C 0%, #070B09 44%, #050807 100%);
-  --surf-a: rgba(242, 224, 188, 0.06);
-  --surf-b: rgba(242, 224, 188, 0.016);
-  --surf-c: rgba(21, 31, 25, 0.86);
-  --surf-d: rgba(13, 20, 16, 0.94);
-  --surf-e: #0A100D;
-  --surf-border: rgba(218, 197, 167, 0.10);
-  --surf-hi: rgba(255, 255, 255, 0.10);
-  --surf-lo: rgba(0, 0, 0, 0.55);
-  --surf-shadow: 0 1px 2px rgba(0,0,0,.55), 0 18px 34px -18px rgba(0,0,0,.9), 0 44px 80px -50px rgba(0,0,0,1);
-  --edge: rgba(255, 255, 255, 0.20);
-  --well-a: rgba(0, 0, 0, 0.42);
-  --well-b: rgba(0, 0, 0, 0.16);
-  --well-shadow: inset 0 1px 2px rgba(0,0,0,.7), inset 0 -1px 0 rgba(255,255,255,.045);
-  --chip-a: rgba(255, 255, 255, 0.075);
-  --chip-b: rgba(255, 255, 255, 0.022);
-  --chip-border: rgba(255, 255, 255, 0.085);
-  --grid: rgba(255, 255, 255, 0.045);
-  --grid-strong: rgba(255, 255, 255, 0.12);
-  --fade: #0C1310;
-  --hover: rgba(255, 255, 255, 0.045);
-  --on-gold: #1B140A;
-  --grain: 0.32;
-  --login-veil: rgba(5, 8, 7, 0.62);
-  --login-video: 0.44;
+  /* Acento em componentes RGB separados por espaco: permite rgb(var(--accent-rgb) / .2)
+     em qualquer alpha sem repetir o hex. No claro este triplo vira verde escuro,
+     entao todo brilho derivado dele acompanha o tema em vez de sumir no branco. */
+  --accent-rgb: 209 249 92;
+  --sheen: rgba(255, 255, 255, 0.12);      /* brilho que corre em shimmer/sweep */
+  --grain-blend: overlay;
+  --ambient-opacity: 0.32;
+  --hover-glow: rgb(var(--accent-rgb) / 0.13);
+  --hover-border: rgb(var(--accent-rgb) / 0.24);
+  --edge-mid: rgba(255, 255, 255, 0.02);
+  --scroll-thumb: rgba(255, 255, 255, 0.09);
+  --selection: rgb(var(--accent-rgb) / 0.30);
+  --grad-lime-a: #F2FFD4;
+  --grad-lime-b: #D1F95C;
+  --grad-lime-c: #7FA524;
+  /* assinatura em relevo — tom proprio para poder ganhar contraste sem
+     arrastar junto todos os textos terciarios da interface */
+  --emboss-ink: #7E9A86;
+  /* halo do limao mantido baixo (5,5%) para que o acento so apareca
+     onde ha dado — o fundo nao compete com a informacao */
+  --bg-1: rgba(209, 249, 92, 0.055);
+  --bg-2: rgba(22, 60, 67, 0.20);
+  --bg-3: rgba(70, 89, 7, 0.10);
+  --bg-4: rgba(25, 54, 37, 0.30);
+  --bg-base: linear-gradient(180deg, #0A1610 0%, #071009 48%, #050B07 100%);
+  --surf-a: rgba(209, 249, 92, 0.045);
+  --surf-b: rgba(209, 249, 92, 0.012);
+  --surf-c: rgba(16, 36, 25, 0.90);
+  --surf-d: rgba(9, 22, 15, 0.96);
+  --surf-e: #071109;
+  --surf-border: rgba(164, 214, 96, 0.10);
+  --surf-hi: rgba(226, 255, 190, 0.09);
+  --surf-lo: rgba(0, 0, 0, 0.62);
+  --surf-shadow: 0 1px 2px rgba(0,0,0,.62), 0 18px 34px -18px rgba(0,0,0,.94), 0 44px 80px -50px rgba(0,0,0,1);
+  --edge: rgba(226, 255, 190, 0.18);
+  --well-a: rgba(0, 0, 0, 0.50);
+  --well-b: rgba(0, 0, 0, 0.20);
+  --well-shadow: inset 0 1px 3px rgba(0,0,0,.78), inset 0 -1px 0 rgba(226,255,190,.04);
+  --chip-a: rgba(209, 249, 92, 0.055);
+  --chip-b: rgba(255, 255, 255, 0.015);
+  --chip-border: rgba(164, 214, 96, 0.11);
+  --grid: rgba(164, 214, 96, 0.05);
+  --grid-strong: rgba(164, 214, 96, 0.14);
+  --fade: #081109;
+  --hover: rgba(209, 249, 92, 0.05);
+  --on-lime: #0C1A08;
+  /* texto sobre preenchimento de unidade: no escuro as cores de unidade sao
+     claras, entao a tinta e escura — no claro acontece o inverso */
+  --on-unit: #0C1A08;
+  --texture-blend: screen;
+  --texture-scale: 1;
+  --grain: 0.26;
+  --sticker: 1;
+  --login-veil: rgba(4, 9, 6, 0.66);
+  --login-video: 0.40;
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg-1: rgba(168, 127, 63, 0.07);
-  --bg-2: rgba(31, 95, 90, 0.06);
-  --bg-3: rgba(92, 122, 30, 0.08);
-  --bg-4: rgba(22, 60, 67, 0.05);
-  --bg-base: linear-gradient(180deg, #FCFAF4 0%, #F6F3E9 46%, #F1EDE0 100%);
-  /* mesma paleta, invertida em luminosidade */
-  --color-void: #F4F1E7;
-  --color-base: #FAF8F1;
+
+  /* O acento vira verde escuro. Tudo que deriva de --accent-rgb (brilhos de
+     hover, filete dos modais, selecao) escurece junto — no claro, um brilho
+     limao sobre branco e simplesmente ausencia de informacao. */
+  --accent-rgb: 79 122 18;
+  --sheen: rgba(25, 54, 37, 0.10);
+  /* overlay clareia sobre base clara e lava a tela inteira; multiply escurece */
+  --grain-blend: multiply;
+  --ambient-opacity: 0.16;
+  --hover-glow: rgb(var(--accent-rgb) / 0.10);
+  --hover-border: rgb(var(--accent-rgb) / 0.42);
+  --edge-mid: rgba(25, 54, 37, 0.05);
+  --scroll-thumb: rgba(25, 54, 37, 0.22);
+  --selection: rgb(var(--accent-rgb) / 0.22);
+  --grad-lime-a: #35540A;
+  --grad-lime-b: #4F7A12;
+  --grad-lime-c: #6E9A1F;
+  --emboss-ink: #5C7064;
+
+  --bg-1: rgba(126, 168, 30, 0.14);
+  --bg-2: rgba(31, 95, 90, 0.09);
+  --bg-3: rgba(92, 122, 30, 0.10);
+  --bg-4: rgba(22, 60, 67, 0.07);
+  /* O fundo desce um degrau em relacao ao card. Sem esse degrau, painel branco
+     sobre pagina quase branca vira uma folha unica — era o que apagava a tela. */
+  --bg-base: linear-gradient(180deg, #E9EEDC 0%, #E1E8D0 46%, #D8E1C4 100%);
+  --color-void: #E5EBD6;
+  --color-base: #EDF1E3;
   --color-panel: #FFFFFF;
-  --color-panel-2: #F7F4EA;
-  --color-line: rgba(22, 60, 67, 0.13);
-  --color-line-strong: rgba(22, 60, 67, 0.24);
+  --color-panel-2: #F6F9EE;
+  --color-line: rgba(25, 54, 37, 0.16);
+  --color-line-strong: rgba(25, 54, 37, 0.30);
 
-  --color-gold: #A87F3F;
-  --color-gold-soft: #C9A96C;
-  --color-gold-deep: #7A5A25;
+  /* no claro o limao puro fica ilegivel como texto: o acento escurece,
+     e o limao volta como preenchimento nas pilulas ativas */
+  --color-lime: #47700F;
+  --color-lime-soft: #6E9A1F;
+  --color-lime-deep: #2E4A08;
 
-  --color-moss: #5C7A1E;
-  --color-teal: #1F5F5A;
+  --color-moss: #4F6B18;
+  --color-teal: #17544F;
 
-  --color-ink: #16241F;
-  --color-ink-2: #3E4E47;
-  --color-ink-3: #6C7A72;
-  --color-ink-4: #98A49C;
+  /* tinta mais escura em toda a escala: ink-3 e ink-4 eram rotulos cinza-claro
+     sobre branco, abaixo de 4,5:1 — nao passavam em leitura nem em norma */
+  --color-ink: #0E1B12;
+  --color-ink-2: #2C3D31;
+  --color-ink-3: #4C5E51;
+  --color-ink-4: #6B7C6F;
 
-  --color-forum: #A87F3F;
-  --color-instituto: #3E6E9E;
-  --color-distrito: #5C7A1E;
-  --color-invest: #1E7A61;
+  --color-forum: #47700F;
+  --color-instituto: #175F76;
+  --color-distrito: #3C6414;
+  --color-invest: #0A6A50;
 
-  --color-up: #3E7F2E;
-  --color-down: #B14A34;
-  --color-warn: #A87524;
+  --color-up: #33701F;
+  --color-down: #A33D28;
+  --color-warn: #8E6013;
 
-  --surf-a: rgba(255, 255, 255, 0.9);
-  --surf-b: rgba(255, 255, 255, 0.6);
+  --surf-a: rgba(255, 255, 255, 0.96);
+  --surf-b: rgba(255, 255, 255, 0.72);
   --surf-c: #FFFFFF;
-  --surf-d: #FDFCF8;
-  --surf-e: #FAF8F1;
-  --surf-border: rgba(22, 60, 67, 0.14);
-  --surf-hi: rgba(255, 255, 255, 0.95);
-  --surf-lo: rgba(22, 60, 67, 0.06);
-  --surf-shadow: 0 1px 2px rgba(22,60,67,.06), 0 10px 24px -14px rgba(22,60,67,.24), 0 30px 60px -46px rgba(22,60,67,.4);
-  --edge: rgba(22, 60, 67, 0.12);
-  --well-a: rgba(22, 60, 67, 0.045);
-  --well-b: rgba(22, 60, 67, 0.015);
-  --well-shadow: inset 0 1px 2px rgba(22,60,67,.08), inset 0 -1px 0 rgba(255,255,255,.9);
-  --chip-a: rgba(255, 255, 255, 0.96);
-  --chip-b: rgba(247, 244, 234, 0.9);
-  --chip-border: rgba(22, 60, 67, 0.14);
-  --grid: rgba(22, 60, 67, 0.10);
-  --grid-strong: rgba(22, 60, 67, 0.22);
-  --fade: #FAF8F1;
-  --hover: rgba(22, 60, 67, 0.045);
-  --on-gold: #1B140A;
-  --grain: 0.10;
-  --login-veil: rgba(250, 248, 241, 0.70);
+  --surf-d: #FDFEFA;
+  --surf-e: #F7FAEF;
+  --surf-border: rgba(25, 54, 37, 0.20);
+  --surf-hi: rgba(255, 255, 255, 1);
+  --surf-lo: rgba(25, 54, 37, 0.10);
+  --surf-shadow: 0 1px 2px rgba(25,54,37,.10), 0 14px 30px -16px rgba(25,54,37,.30), 0 36px 72px -48px rgba(25,54,37,.46);
+  --edge: rgba(25, 54, 37, 0.18);
+  --well-a: rgba(25, 54, 37, 0.07);
+  --well-b: rgba(25, 54, 37, 0.03);
+  --well-shadow: inset 0 1px 2px rgba(25,54,37,.12), inset 0 -1px 0 rgba(255,255,255,.9);
+  --chip-a: rgba(255, 255, 255, 0.98);
+  --chip-b: rgba(240, 245, 227, 0.94);
+  --chip-border: rgba(25, 54, 37, 0.20);
+  --grid: rgba(25, 54, 37, 0.13);
+  --grid-strong: rgba(25, 54, 37, 0.28);
+  --fade: #EDF1E3;
+  --hover: rgba(25, 54, 37, 0.06);
+  --on-lime: #0C1A08;
+  --on-unit: #FFFFFF;
+  --texture-blend: multiply;
+  --texture-scale: 0.4;
+  --grain: 0.05;
+  --sticker: 1;
+  --login-veil: rgba(237, 241, 227, 0.78);
   --login-video: 0.16;
 }
+
+/* stickers desligados: some tudo que e ilustracao, textura e video */
+[data-stickers="off"] { --grain: 0; --sticker: 0; }
+[data-stickers="off"] .app-ambient,
+[data-stickers="off"] .app-grain { display: none; }
 
 @layer base {
   * { border-color: var(--color-line); }
@@ -146,16 +212,16 @@
     -webkit-font-smoothing: antialiased;
     font-feature-settings: "cv02", "cv03", "ss01", "tnum";
   }
-  ::selection { background: rgba(219, 190, 134, 0.30); }
+  ::selection { background: var(--selection); }
   ::-webkit-scrollbar { width: 9px; height: 9px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.09);
+    background: var(--scroll-thumb);
     border-radius: 99px;
     border: 2px solid transparent;
     background-clip: content-box;
   }
-  ::-webkit-scrollbar-thumb:hover { background: rgba(219, 190, 134, 0.4); background-clip: content-box; }
+  ::-webkit-scrollbar-thumb:hover { background: rgb(var(--accent-rgb) / 0.5); background-clip: content-box; }
 }
 
 /* ---------- ambiente / fundo ---------- */
@@ -177,7 +243,7 @@
   z-index: 1;
   pointer-events: none;
   opacity: var(--grain);
-  mix-blend-mode: overlay;
+  mix-blend-mode: var(--grain-blend);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
 }
 
@@ -202,7 +268,7 @@
   inset: 0;
   border-radius: inherit;
   padding: 1px;
-  background: linear-gradient(150deg, var(--edge), rgba(255,255,255,.02) 30%, transparent 55%, var(--surf-lo));
+  background: linear-gradient(150deg, var(--edge), var(--edge-mid) 30%, transparent 55%, var(--surf-lo));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -213,25 +279,25 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: radial-gradient(680px 190px at var(--mx, 50%) var(--my, 0%), rgba(219, 190, 134, 0.13), transparent 66%);
+  background: radial-gradient(680px 190px at var(--mx, 50%) var(--my, 0%), var(--hover-glow), transparent 66%);
   opacity: 0;
   transition: opacity 380ms ease;
   pointer-events: none;
 }
-.surface-hover:hover { transform: translateY(-3px); border-color: rgba(219, 190, 134, 0.24); }
+.surface-hover:hover { transform: translateY(-3px); border-color: var(--hover-border); }
 .surface-hover:hover::after { opacity: 1; }
 
-.surface-gold {
+.surface-lime {
   background:
     linear-gradient(158deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.07) 40%, transparent 66%),
-    linear-gradient(168deg, #F2E0BC 0%, #DBBE86 42%, #C0A163 76%, #A87F3F 100%);
-  border-color: rgba(242, 224, 188, 0.5);
+    linear-gradient(168deg, #E8FFA8 0%, #D1F95C 42%, #A6DC49 76%, #7FA524 100%);
+  border-color: rgba(232, 255, 168, 0.5);
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.6),
     inset 0 -2px 0 0 rgba(101, 68, 34, 0.4),
-    0 18px 40px -16px rgba(219, 190, 134, 0.3),
+    0 18px 40px -16px rgba(209, 249, 92, 0.3),
     0 40px 80px -50px rgba(0, 0, 0, 1);
-  color: var(--on-gold);
+  color: var(--on-lime);
 }
 
 .inset-well {
@@ -256,25 +322,25 @@
   box-shadow: inset 0 1px 0 var(--surf-hi), 0 6px 16px -8px var(--surf-lo);
   transition: all 260ms cubic-bezier(.2,.7,.3,1);
 }
-.rail-btn:hover { border-color: rgba(219,190,134,.45); transform: translateY(-2px); }
+.rail-btn:hover { border-color: rgba(209, 249, 92,.45); transform: translateY(-2px); }
 .rail-btn[data-active="true"] {
-  background: linear-gradient(180deg, #F2E0BC, #C9A96C);
-  border-color: rgba(242,224,188,.6);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 10px 24px -10px rgba(219,190,134,.6);
-  color: #1B140A;
+  background: linear-gradient(180deg, #E8FFA8, #A6DC49);
+  border-color: rgba(232, 255, 168,.6);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 10px 24px -10px rgba(209, 249, 92,.6);
+  color: #0C1A08;
 }
 
 .tab-pill { transition: all 220ms cubic-bezier(.2,.7,.3,1); border-radius: 12px; }
 .tab-pill[data-active="true"] {
-  background: linear-gradient(180deg, #F2E0BC, #C9A96C);
-  color: #1B140A;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 8px 20px -10px rgba(219,190,134,.6);
+  background: linear-gradient(180deg, #E8FFA8, #A6DC49);
+  color: #0C1A08;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 8px 20px -10px rgba(209, 249, 92,.6);
   font-weight: 650;
 }
 .tab-pill[data-active="false"]:hover { background: var(--hover); }
 
-.text-gradient-gold {
-  background: linear-gradient(96deg, #FAF0DA 0%, #DBBE86 44%, #A87F3F 100%);
+.text-gradient-lime {
+  background: linear-gradient(96deg, var(--grad-lime-a) 0%, var(--grad-lime-b) 44%, var(--grad-lime-c) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -303,7 +369,7 @@
 
 @keyframes shimmer { 0% { background-position: -220% 0; } 100% { background-position: 220% 0; } }
 .shimmer {
-  background: linear-gradient(96deg, transparent 12%, rgba(255,255,255,.10) 48%, transparent 84%);
+  background: linear-gradient(96deg, transparent 12%, var(--sheen) 48%, transparent 84%);
   background-size: 220% 100%;
   animation: shimmer 3.4s linear infinite;
 }
@@ -311,12 +377,34 @@
 @keyframes sweep { 0% { transform: translateX(-120%); } 100% { transform: translateX(320%); } }
 .sweep::after {
   content: ""; position: absolute; top: 0; bottom: 0; width: 34%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,.14), transparent);
+  background: linear-gradient(90deg, transparent, var(--sheen), transparent);
   animation: sweep 5.2s ease-in-out infinite;
 }
 
 @keyframes floaty { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 .floaty { animation: floaty 6s ease-in-out infinite; }
+
+/* cintilacao das estrelas do Oraculo.
+   transform-box: fill-box e obrigatorio: em SVG a origem do transform e o
+   canto do viewBox, nao o centro da forma — sem isso as estrelas nao pulsam,
+   elas se deslocam na diagonal a cada ciclo. */
+.sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sparkle 2.4s ease-in-out infinite;
+}
+@keyframes sparkle {
+  0%, 100% { opacity: .42; transform: scale(.86); }
+  50%      { opacity: 1;   transform: scale(1.06); }
+}
+
+/* card de aviso: entra pela direita, com um leve recuo antes de assentar */
+@keyframes notifIn {
+  0%   { opacity: 0; transform: translateX(28px) scale(.97); }
+  70%  { opacity: 1; transform: translateX(-3px) scale(1); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes notifTimer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
 @keyframes ringSpin { to { transform: rotate(360deg); } }
 .ring-spin { animation: ringSpin 14s linear infinite; transform-origin: center; }
@@ -346,8 +434,8 @@
 .lift:hover { transform: translateY(-4px) scale(1.006); }
 
 @keyframes glowPulse {
-  0%,100% { box-shadow: 0 0 0 0 rgba(219,190,134,0); }
-  50% { box-shadow: 0 0 22px 0 rgba(219,190,134,.22); }
+  0%,100% { box-shadow: 0 0 0 0 rgb(var(--accent-rgb) / 0); }
+  50% { box-shadow: 0 0 22px 0 rgb(var(--accent-rgb) / .22); }
 }
 .glow-pulse { animation: glowPulse 3.6s ease-in-out infinite; }
 
@@ -355,3 +443,91 @@
 @keyframes ticker-left  { from { transform: translateX(0); }    to { transform: translateX(-50%); } }
 @keyframes ticker-right { from { transform: translateX(-50%); } to { transform: translateX(0); } }
 .group:hover > [style*="ticker-"] { animation-play-state: paused !important; }
+
+/* ==========================================================================
+   V2 — camadas de ambiente, relevo e o filete de luz dos modais
+   ========================================================================== */
+
+/* ilustracao ambiente: respiracao lenta, nunca animacao. Desligavel pelos stickers. */
+.app-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  /* no claro a ilustracao vira veu sobre fundo claro: entra com metade da forca */
+  opacity: var(--ambient-opacity);
+  overflow: hidden;
+}
+@keyframes breathe {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: .78; }
+  50%      { transform: translate3d(0, -14px, 0) scale(1.018); opacity: 1; }
+}
+.breathe      { animation: breathe 19s ease-in-out infinite; }
+.breathe-slow { animation: breathe 27s ease-in-out infinite reverse; }
+
+/* ---------- relevo sem cor propria: "by Strategy Partners" ---------- */
+.emboss {
+  color: transparent;
+  /* A cauda transparente do gradiente comia a metade de baixo das letras e era
+     o que deixava a assinatura apagada. Agora so o topo recebe o brilho; o
+     corpo da letra fica inteiro em --emboss-ink, um tom proprio calibrado por
+     tema para ganhar contraste sem competir com o limao da marca do cliente. */
+  background: linear-gradient(176deg, var(--surf-hi) 0%, var(--emboss-ink) 34%, var(--emboss-ink) 88%, var(--color-ink-4) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  text-shadow: 0 1px 0 var(--surf-lo), 0 -1px 0 var(--surf-hi);
+  filter: saturate(0);
+}
+
+/* ---------- filete de luz percorrendo a borda do modal ---------- */
+@property --fil { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+@keyframes filament { to { --fil: 360deg; } }
+.filament {
+  position: relative;
+  isolation: isolate;
+}
+.filament::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(
+    from var(--fil),
+    transparent 0deg,
+    transparent 288deg,
+    rgb(var(--accent-rgb) / .10) 306deg,
+    rgb(var(--accent-rgb) / .85) 342deg,
+    rgb(var(--accent-rgb) / 1) 352deg,
+    rgb(var(--accent-rgb) / .18) 358deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: filament 4s linear infinite;
+  pointer-events: none;
+  z-index: 2;
+}
+@supports not (background: conic-gradient(from 0deg, red, blue)) {
+  .filament::before { background: rgb(var(--accent-rgb) / .3); animation: none; }
+}
+
+/* ---------- contador de caixa ---------- */
+@keyframes ringDraw { from { stroke-dashoffset: var(--dash); } to { stroke-dashoffset: var(--off); } }
+.ring-draw { animation: ringDraw 1500ms cubic-bezier(.16,.84,.28,1) both; }
+
+@keyframes riskPulse {
+  0%, 100% { box-shadow: 0 0 0 0 var(--risk-glow-0); }
+  50%      { box-shadow: 0 0 34px 2px var(--risk-glow-1); }
+}
+.risk-pulse { animation: riskPulse var(--risk-speed, 4s) ease-in-out infinite; }
+
+@keyframes digitRoll { from { opacity: 0; transform: translateY(0.42em); } to { opacity: 1; transform: none; } }
+.digit-roll { animation: digitRoll 460ms cubic-bezier(.16,.84,.28,1) both; }
+
+/* ---------- trilha de navegacao ---------- */
+.crumb-sep { opacity: .34; }
+
+/* ---------- barra de rolagem horizontal discreta ---------- */
+.scroll-x-soft { scrollbar-width: thin; scrollbar-color: var(--chip-border) transparent; }
