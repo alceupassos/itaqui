@@ -531,3 +531,9 @@
 
 /* ---------- barra de rolagem horizontal discreta ---------- */
 .scroll-x-soft { scrollbar-width: thin; scrollbar-color: var(--chip-border) transparent; }
+
+/* barras do medidor de voz — alturas fora de fase, para ler como som e não como carregamento */
+@keyframes vu {
+  0%, 100% { height: 4px; }
+  50%      { height: 15px; }
+}

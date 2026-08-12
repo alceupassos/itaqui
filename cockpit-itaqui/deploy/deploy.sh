@@ -88,6 +88,7 @@ HOST_IP="${HOST}"
 
 cd "\$REMOTE_DIR/cockpit-itaqui"
 npm ci
+rm -rf .next
 npm run build
 
 cp deploy/ecosystem.config.cjs "\$REMOTE_DIR/ecosystem.config.cjs"

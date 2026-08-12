@@ -13,6 +13,7 @@ import { generateAlerts, generateInsights, revenueOutlook, type Severity } from 
 import { fmtCompact, fmtPctAbs } from "@/lib/format";
 import { IconSpark, IconShield, IconTarget, IconTrend } from "@/components/shell/Icons";
 import { alpha } from "@/lib/theme";
+import { VoiceAdit } from "@/components/hubs/VoiceAdit";
 
 interface Answer {
   headline: string;
@@ -139,14 +140,14 @@ export default function OraculoHub() {
                 <IconSpark />
               </span>
               <div>
-                <div className="text-[15px] font-semibold text-ink">Pergunte ao Oráculo</div>
+                <div className="text-[15px] font-semibold text-ink">Pergunte ao Adit</div>
                 <div className="text-[11.5px] text-ink-3 mt-0.5">
                   Escopo atual: <span className="text-lime">{scopeLabel(scope)}</span> · dados de {d.asOf}
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-2.5">
-              <Badge tone="up" size="xs">motor local ativo</Badge>
+              <Badge tone="up" size="xs">Strategy.Ar5.28v</Badge>
               <Badge tone="neutral" size="xs">entrada sanitizada</Badge>
             </div>
           </div>
@@ -166,6 +167,7 @@ export default function OraculoHub() {
               />
               <span className="text-[10px] tnum text-ink-4">{q.length}/600</span>
             </div>
+            <VoiceAdit scope={scope} onTranscript={(pergunta) => setQ(pergunta)} />
             <button
               type="submit"
               disabled={loading || !q.trim()}

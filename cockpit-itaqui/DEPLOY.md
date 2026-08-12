@@ -71,10 +71,17 @@ e `aviso`.
 
 ### O que decidi diferente da recomendação que você recebeu
 
-- **Não há Claude na cadeia.** O Oráculo é um motor determinístico que roda dentro
-  da aplicação. A mesma pergunta devolve o mesmo número hoje e daqui a um mês —
-  o que não aconteceria com um modelo de linguagem no meio. Não há chave da
-  Anthropic para proteger porque não há chamada à Anthropic.
+- **Correção importante ao que eu havia escrito antes.** Você está certo: a tela
+  do Oráculo usa um provedor externo para a narrativa. Mas a rota do ChatGPT —
+  `/api/gpt/consultar` — chama **apenas** `answerLocally`, sem passar por
+  provedor nenhum. São caminhos diferentes de propósito: o ChatGPT recebe número
+  determinístico e escreve a prosa por conta própria, então uma segunda camada de
+  redação no meio só somaria variação sem somar informação. Os **números** são os
+  mesmos nos dois caminhos, porque saem do mesmo motor; o que muda é quem
+  escreve o texto em volta deles.
+- **Não há Claude em cadeia nenhuma.** A aplicação foi construída com auxílio de
+  Claude, mas não o chama em tempo de execução. Não há chave da Anthropic para
+  proteger porque não há chamada à Anthropic.
 - **O schema é servido pela aplicação**, não colado à mão no painel da OpenAI.
   Schema copiado envelhece calado: quando um campo muda, o ChatGPT continua
   mandando o formato antigo e o erro aparece semanas depois.
@@ -88,7 +95,37 @@ e `aviso`.
 autenticação da Action, nunca nas instruções do GPT nem no prompt — ali o modelo
 consegue repeti-la. Se vazar: gere outra e troque nos dois lados.
 
-## 4. Verificação depois do deploy
+## 4. Voz do Adit
+
+O Oráculo se chama **Adit** — iniciais de Adelson com o IT do IT Forum. Quando
+perguntado sobre si, responde **Strategy.Ar5.28v, criado pela Strategy Partners**,
+e nunca cita fornecedor: o filtro de identidade troca qualquer nome de provedor
+ou modelo por esse, na resposta escrita **e** no que a voz fala.
+
+O botão de microfone fica no console do Oráculo. O fluxo:
+
+```
+microfone → transcrição no próprio navegador → motor do cockpit → síntese → alto-falante
+```
+
+A transcrição usa a API nativa do navegador, não um serviço externo. Isso importa
+por três motivos: é instantânea, não custa por minuto, e **a voz do CEO não sai da
+máquina dele** — só o texto da pergunta trafega. Funciona em Chrome, Edge e Safari;
+em navegador sem suporte o botão simplesmente não aparece.
+
+A síntese usa `gpt-4o-mini-tts` com a voz `onyx` — masculina e grave — a 0,96 da
+velocidade, com instrução de tom sóbrio e pausa depois de números. A chave já está
+no `.env.local`:
+
+```
+OPENAI_API_KEY=sk-proj-...
+```
+
+**Leve essa linha para o `.env.local` do servidor também**, senão o botão aparece
+e falha na primeira tentativa. Se a síntese falhar, a resposta escrita continua
+na tela — voz é conforto, não função.
+
+## 5. Verificação depois do deploy
 
 ```bash
 pm2 list | grep itaqui

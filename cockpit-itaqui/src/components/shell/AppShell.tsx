@@ -14,6 +14,7 @@ import { LiveTicker } from "./LiveTicker";
 import { ThemeToggle } from "./ThemeToggle";
 import { HelpLayer } from "./HelpLayer";
 import { Notifications } from "./Notifications";
+import { VoiceAdit } from "@/components/hubs/VoiceAdit";
 import { ScopeProvider, useScope, type Period } from "./ScopeContext";
 import {
   IconGrid, IconChart, IconUsers, IconRefresh, IconWallet, IconOracle,
@@ -389,11 +390,16 @@ function FilterBar({ title, subtitle }: { title: string; subtitle: string }) {
  *
  * Fica à esquerda dos controles porque pertence a outra categoria: os três
  * botões ao lado mudam o que esta tela mostra; este diz o que existe fora dela.
+ *
+ * Aparece só a partir de 2xl. Com as sete abas, os controles, tema, alertas,
+ * configurações, sair e o bloco do usuário, a barra já estava no limite — o
+ * selo empurrava tudo e passava por cima de "Metodologia". Selo é informação
+ * de estado: some primeiro quando falta espaço.
  */
 function OpenAiLink() {
   return (
     <span
-      className="hidden md:flex items-center gap-2 chip px-2.5 h-9 select-none"
+      className="hidden 2xl:flex items-center gap-2 chip px-2.5 h-9 select-none shrink-0"
       data-help="Ponte com o ChatGPT|O cockpit expõe uma consulta autenticada que o ChatGPT do CEO usa para perguntar sobre os números daqui. A resposta sai do mesmo motor analítico da tela — uma fonte de número só, sem cópia paralela. A chave é individual e vive no servidor; este selo apenas mostra que a ponte está publicada."
       title="Conectado ao ChatGPT — o Oráculo responde consultas externas autenticadas"
     >
@@ -401,7 +407,6 @@ function OpenAiLink() {
       <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden style={{ color: "var(--color-ink-2)" }}>
         <path d="M22.28 9.82a5.98 5.98 0 00-.52-4.91 6.05 6.05 0 00-6.51-2.9A5.98 5.98 0 0010.72.02a6.05 6.05 0 00-5.77 4.19 5.98 5.98 0 00-4 2.9 6.05 6.05 0 00.74 7.1 5.98 5.98 0 00.51 4.9 6.05 6.05 0 006.52 2.9A5.98 5.98 0 0013.25 24a6.05 6.05 0 005.77-4.2 5.98 5.98 0 004-2.9 6.05 6.05 0 00-.74-7.08zM13.25 22.43a4.48 4.48 0 01-2.88-1.04l.14-.08 4.78-2.76a.79.79 0 00.4-.68v-6.74l2.02 1.17a.07.07 0 01.04.05v5.58a4.5 4.5 0 01-4.5 4.5zM3.6 18.3a4.47 4.47 0 01-.54-3.01l.14.09 4.78 2.76a.78.78 0 00.78 0l5.84-3.37v2.33a.08.08 0 01-.03.06L9.73 19.97a4.5 4.5 0 01-6.14-1.65zM2.34 7.9a4.48 4.48 0 012.34-1.97v5.68a.77.77 0 00.39.67l5.81 3.36-2.02 1.16a.07.07 0 01-.07 0L3.96 14a4.5 4.5 0 01-1.62-6.1zm16.6 3.86l-5.84-3.4 2.02-1.16a.07.07 0 01.07 0l4.83 2.79a4.49 4.49 0 01-.68 8.1v-5.67a.78.78 0 00-.4-.66zm2.01-3.02l-.14-.09-4.77-2.78a.78.78 0 00-.79 0L9.42 9.24V6.9a.07.07 0 01.03-.06l4.83-2.78a4.5 4.5 0 016.68 4.66zM8.32 12.87L6.3 11.7a.07.07 0 01-.04-.05V6.07a4.5 4.5 0 017.38-3.45l-.14.08L8.72 5.47a.79.79 0 00-.4.67zm1.1-2.37l2.6-1.5 2.61 1.5v3l-2.6 1.5-2.61-1.5z" />
       </svg>
-      <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">ChatGPT</span>
       <span
         aria-hidden
         className="w-[6px] h-[6px] rounded-full pulse-dot"
@@ -544,8 +549,11 @@ function UnitStrip() {
           Ali em cima ela disputava espaço com sete abas e seis botões; aqui
           ocupa a folga à direita das unidades, que sobrava vazia, e passa a ter
           largura de campo de verdade em vez de largura de ícone. */}
-      <div className="hidden lg:flex flex-1 justify-end pl-4 min-w-[220px]">
+      {/* Busca e voz lado a lado: são as duas portas de entrada por pergunta —
+          uma escrita, outra falada. O microfone aqui é conversa contínua. */}
+      <div className="hidden lg:flex flex-1 justify-end pl-4 min-w-[220px] items-center gap-2">
         <CommandPalette wide />
+        <VoiceAdit scope={scope} compact continuo />
       </div>
     </div>
   );
