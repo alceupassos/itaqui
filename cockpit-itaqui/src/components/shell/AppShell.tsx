@@ -362,15 +362,22 @@ function FilterBar({ title, subtitle }: { title: string; subtitle: string }) {
           )}
         </div>
 
+        {/* O período tem peso visual maior que a unidade, e é deliberado: ele
+            reescreve todos os números da tela e é o controle que mais passa
+            despercebido — trocá-lo sem notar a mudança faz duvidar do filtro.
+            A borda lime permanente, o ponto aceso e o valor na cor de destaque
+            dizem "isto está ativo" sem precisar de rótulo extra. */}
         <div className="relative">
           <button
             aria-expanded={openPeriod}
             aria-haspopup="listbox"
             onClick={() => { setOpenPeriod((v) => !v); setOpenScope(false); }}
-            className="chip px-3.5 py-2.5 flex items-center gap-2.5 text-[11.5px] hover:border-lime/40 transition-colors"
+            className="chip px-3.5 py-2.5 flex items-center gap-2.5 text-[11.5px] border-lime/35 hover:border-lime/60 transition-colors"
+            style={{ background: `linear-gradient(180deg, ${alpha("var(--color-lime)", 7)}, transparent)` }}
           >
+            <span className="w-[7px] h-[7px] rounded-full" style={{ background: "var(--color-lime)", boxShadow: "0 0 9px var(--color-lime)" }} />
             <span className="text-ink-3" data-help="Filtro de período|Define a janela de meses que alimenta todo o motor: receita, margens, churn, NRR, DSO, concentração e carteira. Mês compara com o mês anterior e com o mesmo mês do ano passado; trimestre e ano seguem a mesma lógica.">Período:</span>
-            <span className="font-semibold text-ink">{PERIODS.find((p) => p.id === period)!.label}</span>
+            <span className="text-[12.5px] font-semibold text-lime">{PERIODS.find((p) => p.id === period)!.label}</span>
             <span className="text-[10px] text-ink-4 tnum hidden sm:inline">{range}</span>
             <span className="text-ink-4 text-[9px]">▾</span>
           </button>

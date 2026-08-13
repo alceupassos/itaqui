@@ -16,7 +16,7 @@ import { CashCounter } from "@/components/hubs/CashCounter";
 import { cashCoverage } from "@/lib/cash";
 import { Texture } from "@/components/ui/Texture";
 import {
-  headline, monthlyBudget, monthlyRevenue, renewalStats, scopeColor, scopeLabel, unitBreakdown, unitEconomics,
+  headline, monthlyBudget, monthlyRevenue, renewalStats, scopeColor, scopeLabel, sumRange, unitBreakdown, unitEconomics,
 } from "@/lib/analytics";
 import { generateAlerts, generateInsights, revenueOutlook } from "@/lib/oracle";
 import { Emblem } from "@/components/ui/Emblem";
@@ -121,38 +121,57 @@ export default function VisaoCEO() {
 
       {/* ---------------- linha 1: KPIs + composicao + prioridades ---------------- */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-4">
-        {/* Os dois primeiros cartões têm período próprio no rótulo — mês fechado e
-            acumulado do ano — e assim continuam: são as duas âncoras que o CEO
-            compara entre reuniões. Os outros dois já leem a janela do filtro, e é
-            por isso que cada hint diz sobre qual recorte está falando; a receita da
-            janela em si aparece agregada no painel de performance. */}
+        {/* O primeiro cartão é o do filtro; o segundo é a âncora.
+            Antes os dois eram fixos — mês fechado e acumulado do ano — e a
+            receita da janela só aparecia numa linha pequena no rodapé do painel
+            de performance. Trocar o filtro para Trimestre não movia nenhum dos
+            dois maiores números da tela, e o efeito prático era o filtro parecer
+            quebrado. Agora o primeiro segue a janela e diz qual é; o acumulado
+            do ano fica como referência estável entre reuniões. */}
         <div className="xl:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <KpiCard
-            label="Receita do mês"
-            value={fmtCompact(kpi.revenueMonth)}
-            delta={kpi.revenueMoM}
-            deltaLabel="MoM"
+            label={`Receita · ${win.label.toLowerCase()}`}
+            value={fmtCompact(kpi.revenueWindow)}
+            delta={kpi.revenueWindowChange}
+            deltaLabel="vs. período anterior"
             series={last12}
             color={color}
             icon={<IconChart />}
             delay={0}
             brief={briefs.receitaMes}
-            /* o valor e o YoY são do mês fechado, mas a recorrência vem da janela:
-               sem dizer de onde, o CEO lê os três como se fossem do mesmo período */
-            hint={`YoY ${fmtPctAbs(kpi.revenueYoY)} · recorrência ${fmtPctAbs(kpi.recurringShare)} (${win.label.toLowerCase()})`}
+            hint={`YoY ${fmtPctAbs(kpi.revenueWindowYoY)} · recorrência ${fmtPctAbs(kpi.recurringShare)}`}
           />
-          <KpiCard
-            label="Receita acumulada (YTD)"
-            value={fmtCompact(kpi.revenueYtd)}
-            delta={kpi.revenueYtdYoY}
-            deltaLabel="vs. ano anterior"
-            series={rev.slice(m - (m % 12), m + 1)}
-            color="var(--color-up)"
-            icon={<IconTrend />}
-            delay={60}
-            brief={briefs.receitaYtd}
-            hint={`Orçado: ${kpi.budgetYtdGapPct >= 0 ? "acima" : "abaixo"} em ${fmtPctAbs(Math.abs(kpi.budgetYtdGapPct))}`}
-          />
+          {/* Com o filtro em "Ano (YTD)" este cartão repetiria o de cima, número e
+              tudo. Nesse caso ele vira a janela móvel de doze meses, que é o
+              contraste natural do acumulado — mostra sazonalidade em vez de
+              duplicar o vizinho. */}
+          {win.period === "ano" ? (
+            <KpiCard
+              label="Últimos 12 meses"
+              value={fmtCompact(sumRange(rev, m - 11, m))}
+              delta={kpi.revenueYtdYoY}
+              deltaLabel="vs. ano anterior"
+              series={last12}
+              color="var(--color-up)"
+              icon={<IconTrend />}
+              delay={60}
+              brief={briefs.receitaYtd}
+              hint="janela móvel — inclui o segundo semestre do ano passado"
+            />
+          ) : (
+            <KpiCard
+              label="Receita acumulada (YTD)"
+              value={fmtCompact(kpi.revenueYtd)}
+              delta={kpi.revenueYtdYoY}
+              deltaLabel="vs. ano anterior"
+              series={rev.slice(m - (m % 12), m + 1)}
+              color="var(--color-up)"
+              icon={<IconTrend />}
+              delay={60}
+              brief={briefs.receitaYtd}
+              hint={`Orçado: ${kpi.budgetYtdGapPct >= 0 ? "acima" : "abaixo"} em ${fmtPctAbs(Math.abs(kpi.budgetYtdGapPct))}`}
+            />
+          )}
           <KpiCard
             label="Margem de contribuição"
             value={fmtPctAbs(kpi.contributionPct)}

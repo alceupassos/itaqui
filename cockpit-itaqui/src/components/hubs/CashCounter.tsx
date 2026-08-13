@@ -13,10 +13,22 @@ import { alpha } from "@/lib/theme";
  * que apagava o anel e o número de 64px, os dois elementos mais importantes da
  * tela. `--color-lime`, `--color-warn` e `--color-down` já escurecem sozinhos.
  */
+/**
+ * Os rótulos dizem "30 dias", e não "mês", de propósito.
+ *
+ * Esta leitura não obedece ao filtro de período no topo da tela, e não deveria:
+ * ela é a única peça do cockpit que olha para a FRENTE — as quatro primeiras
+ * semanas do fluxo projetado (ver `cashCoverage`, em lib/cash.ts). O filtro
+ * recorta o passado; esta pergunta é "dá para pagar o que vence agora".
+ *
+ * Dizer "Mês coberto" ao lado de um filtro escrito "Trimestre" fazia parecer
+ * que o contador tinha ignorado a seleção. Nomear a janela real resolve sem
+ * mentir: são trinta dias, sempre, independentemente do recorte escolhido.
+ */
 const RISK = {
-  coberto: { color: "var(--color-lime)", label: "Mês coberto", speed: "6s", glow: 16 },
-  aperto: { color: "var(--color-warn)", label: "Cobertura apertada", speed: "3.4s", glow: 26 },
-  descoberto: { color: "var(--color-down)", label: "Falta caixa no mês", speed: "1.9s", glow: 34 },
+  coberto: { color: "var(--color-lime)", label: "Próximos 30 dias cobertos", speed: "6s", glow: 16 },
+  aperto: { color: "var(--color-warn)", label: "Cobertura apertada · 30 dias", speed: "3.4s", glow: 26 },
+  descoberto: { color: "var(--color-down)", label: "Falta caixa em 30 dias", speed: "1.9s", glow: 34 },
 } as const;
 
 
@@ -150,8 +162,12 @@ export function CashCounter({ cov }: { cov: CashCoverage }) {
               </span>
             </div>
 
+            {/* "as contas de jul/26" sugeria mês calendário; a conta é das quatro
+                primeiras semanas do fluxo, a partir de hoje. O mês fica como
+                referência de quando, entre parênteses. */}
             <div className="text-[11.5px] text-ink-3 mb-1.5">
-              {falta ? "Falta de caixa para pagar as contas de" : "Sobra de caixa em"} {cov.monthLabel}
+              {falta ? "Falta de caixa para as contas dos próximos 30 dias" : "Sobra de caixa nos próximos 30 dias"}
+              <span className="text-ink-4"> · a partir de {cov.monthLabel}</span>
             </div>
 
             <div className="digit-roll flex items-baseline gap-2">
