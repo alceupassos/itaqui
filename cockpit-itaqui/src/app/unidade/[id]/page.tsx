@@ -68,8 +68,21 @@ function UnidadeView({ unit }: { unit: UnitId }) {
   const alerts = useMemo(() => generateAlerts(d, unit), [d, unit]);
   const inis = useMemo(() => d.initiatives.filter((i) => i.unit === unit), [d, unit]);
 
-  const rev12 = sumRange(rev, win.from, win.to);
-  const labels12 = d.months.slice(m - 11, m + 1);
+  const revWin = sumRange(rev, win.from, win.to);
+
+  // Séries temporais desta tela não podem encolher junto com o filtro: com
+  // "Mês fechado" sobraria um ponto e o gráfico deixaria de dizer qualquer
+  // coisa. As barras mantêm doze meses de contexto (ou a janela, se for maior)
+  // e o destaque marca o último mês do período — quem obedece ao filtro é o
+  // número agregado embaixo do gráfico.
+  const barsFrom = Math.max(0, win.to - Math.max(12, win.months) + 1);
+  const barLabels = d.months.slice(barsFrom, win.to + 1);
+  const barValues = rev.slice(barsFrom, win.to + 1);
+
+  // A projeção parte sempre do mês corrente e precisa de histórico para a
+  // sazonalidade: 18 meses. O Math.min só garante que o histórico nunca comece
+  // depois do início da janela se algum período passar a ser mais longo.
+  const histFrom = Math.max(0, Math.min(win.from, m - 17));
 
   // pequena oscilação determinística por tick para refletir recomputação ao vivo
   const jitter = (base: number, i: number) => base * (1 + Math.sin((tick + i) * 1.7) * 0.004);
@@ -83,7 +96,9 @@ function UnidadeView({ unit }: { unit: UnitId }) {
   }, [prods, color]);
 
   const health = [
-    Math.min(100, rr.rateRevenue),
+    /* Índice composto: sem safra vencida na janela o eixo vai a zero, porque um
+       radar não tem vértice para "não medido". */
+    Math.min(100, rr.rateRevenue ?? 0),
     Math.min(100, Math.max(0, kpi.contributionPct * 1.6)),
     Math.min(100, Math.max(0, 100 - ch.rate12m * 4.5)),
     Math.min(100, Math.max(0, 100 - ar.overdueRate * 2.6)),
@@ -192,13 +207,13 @@ function UnidadeView({ unit }: { unit: UnitId }) {
             right={<Legend items={[{ label: "Realizado", color }, { label: "Orçado", color: "var(--color-ink-3)" }]} />}
           />
           <ForecastChart
-            histLabels={d.months.slice(m - 17, m + 1)}
-            history={rev.slice(m - 17, m + 1)}
+            histLabels={d.months.slice(histFrom, m + 1)}
+            history={rev.slice(histFrom, m + 1)}
             fcLabels={look.labels}
             forecast={look.forecast}
             lower={look.lower}
             upper={look.upper}
-            budget={bud.slice(m - 17, m + 1)}
+            budget={bud.slice(histFrom, m + 1)}
             color={color}
             height={258}
           />
@@ -215,12 +230,19 @@ function UnidadeView({ unit }: { unit: UnitId }) {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-4">
         <Surface
           data-help="Performance mensal|A trajetória da unidade contra o próprio orçado. É o gráfico que responde se o problema é o mês ou a tendência." delay={140} className="xl:col-span-6 p-6">
-          <PanelHeader eyebrow={`${labels12[0]} — ${labels12[labels12.length - 1]}`} title="Performance mensal" right={<Dots />} />
-          <Bars3D labels={labels12} values={rev.slice(m - 11, m + 1)} highlightIndex={11} color={color} height={236} />
+          {/* o cabeçalho anuncia o período filtrado, não o alcance das barras:
+              é a faixa que os números de baixo somam */}
+          <PanelHeader eyebrow={`${win.label} · ${d.months[win.from]} — ${d.months[win.to]}`} title="Performance mensal" right={<Dots />} />
+          <Bars3D labels={barLabels} values={barValues} highlightIndex={barLabels.length - 1} color={color} height={236} />
+          {/* Rótulo e divisor saem da janela, não de um "12" fixo.
+              O valor já respeitava o filtro, mas dizia "Receita 12m" e dividia
+              por doze de qualquer jeito: com o filtro em Mês, a tela mostrava a
+              receita de um mês rotulada como doze e uma "média mensal" que era
+              esse mesmo mês dividido por doze. */}
           <div className="mt-4 pt-4 border-t border-line grid grid-cols-3 gap-4">
-            <Stat label="Receita 12m" value={fmtCompact(rev12)} color={color} />
-            <Stat label="Média mensal" value={fmtCompact(rev12 / 12)} />
-            <Stat label="vs. orçado" value={fmtPctAbs(kpi.budgetYtdGapPct)} color={kpi.budgetYtdGapPct >= 0 ? "var(--color-up)" : "var(--color-down)"} />
+            <Stat label={`Receita · ${win.label.toLowerCase()}`} value={fmtCompact(revWin)} color={color} />
+            <Stat label="Média mensal" value={fmtCompact(revWin / win.months)} />
+            <Stat label="vs. orçado" value={fmtPctAbs(kpi.budgetWindowGapPct)} color={kpi.budgetWindowGapPct >= 0 ? "var(--color-up)" : "var(--color-down)"} />
           </div>
         </Surface>
 
@@ -228,13 +250,15 @@ function UnidadeView({ unit }: { unit: UnitId }) {
           data-help="Composição da receita|O mix de produtos desta unidade. Concentração alta significa que a unidade inteira depende de uma linha continuar funcionando." delay={180} className="xl:col-span-3 p-6">
           <PanelHeader eyebrow="Composição da receita" title="Mix por linha" dense right={<Dots />} />
           <div className="flex justify-center mb-4">
-            <Donut items={byLine} size={176} center={{ top: fmtCompact(rev12), bottom: "12 meses" }} />
+            {/* o mix já vem recortado pela janela (productTable recebe win);
+                o centro dizia "12 meses" sobre um total que podia ser de um */}
+            <Donut items={byLine} size={176} center={{ top: fmtCompact(revWin), bottom: win.label.toLowerCase() }} />
           </div>
           <div className="space-y-2">
             {byLine.map((l) => (
               <div key={l.label} className="flex items-center justify-between gap-3">
                 <span className="flex items-center gap-2 text-[11px] text-ink-2 truncate"><Dot color={l.color} />{l.label}</span>
-                <span className="text-[11.5px] font-semibold tnum text-ink shrink-0">{((l.value / rev12) * 100).toFixed(1)}%</span>
+                <span className="text-[11.5px] font-semibold tnum text-ink shrink-0">{((l.value / revWin) * 100).toFixed(1)}%</span>
               </div>
             ))}
           </div>
@@ -274,7 +298,7 @@ function UnidadeView({ unit }: { unit: UnitId }) {
           </div>
           <div className="mt-5 pt-4 border-t border-line grid grid-cols-2 gap-4">
             <div className="flex flex-col items-center">
-              <Gauge value={Math.max(0, Math.min(100, rr.nrr - 40))} label={fmtPctAbs(rr.nrr)} sub="NRR" color={rr.nrr >= 100 ? "var(--color-up)" : "var(--color-warn)"} size={116} />
+              <Gauge value={rr.nrr == null ? 0 : Math.max(0, Math.min(100, rr.nrr - 40))} label={fmtPctAbs(rr.nrr)} sub="NRR" color={rr.nrr == null ? "var(--color-ink-4)" : rr.nrr >= 100 ? "var(--color-up)" : "var(--color-warn)"} size={116} />
             </div>
             <div className="flex flex-col items-center">
               <Gauge value={Math.max(0, 100 - ar.overdueRate * 2.6)} label={fmtPctAbs(ar.overdueRate)} sub="Vencido" color={ar.overdueRate > 15 ? "var(--color-down)" : color} size={116} />

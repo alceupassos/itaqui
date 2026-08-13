@@ -13,6 +13,7 @@ import { generateAlerts, generateInsights, revenueOutlook, type Severity } from 
 import { fmtCompact, fmtPctAbs } from "@/lib/format";
 import { IconSpark, IconShield, IconTarget, IconTrend } from "@/components/shell/Icons";
 import { alpha } from "@/lib/theme";
+import { guardPayload } from "@/lib/guard";
 import { VoiceAdit } from "@/components/hubs/VoiceAdit";
 
 interface Answer {
@@ -46,7 +47,7 @@ const SEV_FILTERS: { id: Severity | "todos"; label: string; color: string }[] = 
 ];
 
 export default function OraculoHub() {
-  const { scope, dataset: d, win } = useScope();
+  const { scope, dataset: d, win, period } = useScope();
   const m = d.currentMonth;
   const color = scopeColor(scope);
 
@@ -67,6 +68,15 @@ export default function OraculoHub() {
   const alerts = useMemo(() => generateAlerts(d, scope), [d, scope]);
   const rev = useMemo(() => monthlyRevenue(d, scope), [d, scope]);
   const bud = useMemo(() => monthlyBudget(d, scope), [d, scope]);
+
+  // Aqui a janela do filtro entra como piso do histórico, nunca como teto: o
+  // painel ao lado é previsão, e previsão desenhada sobre um ponto só (filtro
+  // em "Mês") não mostra tendência nem sazonalidade — que é exatamente o que
+  // o Holt-Winters está afirmando. Quem acompanha o filtro é o rótulo: a
+  // eyebrow declara o próprio tamanho da série, para ninguém ler o gráfico
+  // como se fosse a janela que o Oráculo respondeu logo acima.
+  const histMonths = Math.min(m + 1, Math.max(18, win.months));
+  const histFrom = m + 1 - histMonths;
 
   const filtered = sev === "todos" ? insights : insights.filter((i) => i.severity === sev);
 
@@ -99,13 +109,19 @@ export default function OraculoHub() {
       const res = await fetch("/api/oracle", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: clean, scope }),
+        // O período segue junto: a resposta tem que falar da mesma janela que
+        // os cards e os gráficos desta página estão mostrando.
+        body: JSON.stringify({ question: clean, scope, periodo: period }),
       });
       const json = await res.json();
       if (json.error) {
-        setAnswer({ headline: "Não foi possível responder", body: [json.error], metrics: [], recommendation: "", confidence: 0, intent: "geral" });
+        setAnswer({
+          headline: "Não foi possível responder",
+          body: ["Recarregue a página e tente novamente."],
+          metrics: [], recommendation: "", confidence: 0, intent: "geral",
+        });
       } else {
-        setAnswer(json as Answer);
+        setAnswer(guardPayload(json as Answer));
       }
     } catch {
       setAnswer({
@@ -141,8 +157,13 @@ export default function OraculoHub() {
               </span>
               <div>
                 <div className="text-[15px] font-semibold text-ink">Pergunte ao Adit</div>
+                {/* A janela vai junto do escopo porque ela viaja no corpo da
+                    consulta: sem isso o CEO lê a resposta sem saber de qual
+                    recorte ela fala, e troca de filtro sem entender por que o
+                    número mudou. */}
                 <div className="text-[11.5px] text-ink-3 mt-0.5">
-                  Escopo atual: <span className="text-lime">{scopeLabel(scope)}</span> · dados de {d.asOf}
+                  Escopo atual: <span className="text-lime">{scopeLabel(scope)}</span> ·
+                  janela <span className="text-lime">{win.label.toLowerCase()}</span> · dados de {d.asOf}
                 </div>
               </div>
             </div>
@@ -263,18 +284,18 @@ export default function OraculoHub() {
         <Surface
           data-help="Previsão de receita|Projeção dos próximos meses com banda de confiança, a partir de tendência e sazonalidade da própria série. A banda é parte do número: previsão sem faixa de erro é chute com aparência de certeza." delay={60} className="xl:col-span-7 p-6">
           <PanelHeader
-            eyebrow={`Modelo sazonal · erro médio histórico ${fmtPctAbs(look.mape)}`}
+            eyebrow={`Modelo sazonal · erro médio histórico ${fmtPctAbs(look.mape)} · série de ${histMonths} meses`}
             title="Previsão de receita"
             right={<Badge tone="lime" size="xs">confiança {Math.round(look.confidence)}%</Badge>}
           />
           <ForecastChart
-            histLabels={d.months.slice(m - 17, m + 1)}
-            history={rev.slice(m - 17, m + 1)}
+            histLabels={d.months.slice(histFrom, m + 1)}
+            history={rev.slice(histFrom, m + 1)}
             fcLabels={look.labels}
             forecast={look.forecast}
             lower={look.lower}
             upper={look.upper}
-            budget={bud.slice(m - 17, m + 1)}
+            budget={bud.slice(histFrom, m + 1)}
             color={color}
             height={268}
           />
@@ -378,7 +399,10 @@ export default function OraculoHub() {
           <PanelHeader eyebrow="Indicadores de alerta" title="Termômetro executivo" dense />
           <div className="grid grid-cols-2 gap-4">
             {[
-              { label: "NRR", value: kpi.nrr, fmt: fmtPctAbs(kpi.nrr), good: kpi.nrr >= 100, icon: <IconTrend /> },
+              /* NRR sem safra vencida na janela: barra vazia e "—" no lugar do
+                 número. `good: false` pintaria de vermelho um indicador que não
+                 foi medido, então o `?? true` mantém o termômetro neutro. */
+              { label: "NRR", value: kpi.nrr ?? 0, fmt: fmtPctAbs(kpi.nrr), good: kpi.nrr == null ? true : kpi.nrr >= 100, icon: <IconTrend /> },
               { label: "Churn 12m", value: 100 - kpi.churnRate12m * 4, fmt: fmtPctAbs(kpi.churnRate12m), good: kpi.churnRate12m < 10, icon: <IconShield /> },
               { label: "Vencido", value: 100 - kpi.overdueRate * 2.4, fmt: fmtPctAbs(kpi.overdueRate), good: kpi.overdueRate < 12, icon: <IconTarget /> },
               { label: "Concentração top 10", value: 100 - kpi.top10Share, fmt: fmtPctAbs(kpi.top10Share), good: kpi.top10Share < 45, icon: <IconSpark /> },

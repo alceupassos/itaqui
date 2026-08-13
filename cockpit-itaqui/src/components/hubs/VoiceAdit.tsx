@@ -7,6 +7,8 @@ import { UNITS } from "@/lib/data";
 import type { Scope } from "@/lib/analytics";
 import type { UnitId } from "@/lib/types";
 import { alpha } from "@/lib/theme";
+import { guardError } from "@/lib/guard";
+import { useScope } from "@/components/shell/ScopeContext";
 
 /**
  * Conversa por voz com o Adit.
@@ -21,6 +23,20 @@ import { alpha } from "@/lib/theme";
  */
 
 type Phase = "parado" | "ouvindo" | "pensando" | "falando";
+
+/**
+ * Desiste da síntese remota depois da primeira recusa definitiva.
+ *
+ * Escopo de módulo, e não estado do componente, pelo mesmo motivo que a sessão
+ * do VoiceLive mora fora dele: o VoiceAdit desmonta e remonta a cada troca de
+ * tela, e um estado interno esqueceria a recusa exatamente onde ela importa —
+ * em conversa contínua, cada pergunta gastaria uma ida ao servidor para receber
+ * de volta o mesmo 503.
+ *
+ * Só falha definitiva marca aqui: sem chave e sem cota não passam sozinhas. Uma
+ * falha transitória (rede, 5xx do fornecedor) deixa a próxima pergunta tentar.
+ */
+let ttsRemotoMorto = false;
 
 /* A API de reconhecimento não está nos tipos padrão do DOM. */
 interface SpeechRecognitionLike {
@@ -57,6 +73,9 @@ export function VoiceAdit({
   const loop = useRef(false);
   const router = useRouter();
   const pathname = usePathname();
+  /* A janela em vigor viaja com a pergunta: a fala tem que sair do mesmo
+     recorte que a tela está mostrando. */
+  const { period } = useScope();
   const currentHub = hubFromPath(pathname);
 
   useEffect(() => {
@@ -121,24 +140,39 @@ export function VoiceAdit({
       const res = await fetch("/api/oracle", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: pergunta, scope }),
+        /* Sem a prosa opcional. Ela entra como `body[0]` na resposta, e a fala
+           logo abaixo é montada com `body.slice(0, 2)` — com ela ligada o Adit
+           leria um parágrafo de até 1400 caracteres no lugar de uma resposta,
+           depois de esperar por ele. Na tela do Oráculo a narrativa continua. */
+        body: JSON.stringify({ question: pergunta, scope, periodo: period, narrativa: false }),
       });
       const j = await res.json();
       if (!res.ok || j.error) throw new Error(j.error || `consulta falhou (${res.status})`);
 
       falado = [j.headline, ...(j.body ?? []).slice(0, 2), j.recommendation].filter(Boolean).join(". ");
       onTranscript?.(pergunta, falado);
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não consegui consultar o motor.");
+    } catch {
+      setErro("Não consegui consultar o motor.");
       setPhase("parado");
       return;
     }
 
-    /* O erro do áudio precisa dizer o que houve. "Não consegui falar" manda o
-       dono adivinhar entre chave ausente, rede e permissão — e a causa mais
-       comum é a mais chata de descobrir sozinho: a chave foi adicionada ao
-       .env.local depois que o servidor subiu, e o Next só lê esse arquivo ao
-       iniciar. */
+    /**
+     * A partir daqui é só som, e som que falha não vira mensagem na tela.
+     *
+     * A resposta escrita já foi entregue acima. Se a síntese não vier, o que o
+     * usuário perde é a fala — e dizer a ele por que ela não veio significaria
+     * falar de conta e de cota, que é justamente o que o `guard.ts` proíbe. Por
+     * isso todo caminho de falha aqui termina em "parado" e mais nada: quem
+     * precisa da causa lê `/api/voice/health` ou o log do servidor.
+     *
+     * Calar não pode significar parar. Em conversa contínua quem reabre o
+     * microfone é o `onended` do áudio — que não acontece quando não há áudio.
+     * Sem `mudo()` aqui, a primeira falha de síntese encerraria a conversa por
+     * inteiro, e o sintoma seria um botão aceso que não escuta mais.
+     */
+    if (ttsRemotoMorto) { mudo(); return; }
+
     try {
       const tts = await fetch("/api/voice/speak", {
         method: "POST",
@@ -146,24 +180,38 @@ export function VoiceAdit({
         body: JSON.stringify({ texto: falado }),
       });
 
-      if (tts.status === 503) {
-        throw new Error("Voz não configurada no servidor — falta OPENAI_API_KEY, ou o servidor precisa ser reiniciado depois de adicioná-la.");
-      }
       if (!tts.ok) {
-        const j = await tts.json().catch(() => null);
-        throw new Error(j?.erro ?? `A síntese de voz respondeu ${tts.status}.`);
+        /* `motivo` é enum fechado do servidor. Sem cota e sem chave não se
+           resolvem sozinhos — insistir a cada pergunta seria gastar uma ida ao
+           servidor para receber o mesmo 503. Já `falha` é transitória: a
+           próxima pergunta tenta de novo. */
+        const j = await tts.json().catch(() => ({} as { motivo?: string }));
+        if (j.motivo === "sem-cota" || j.motivo === "sem-chave") ttsRemotoMorto = true;
+        mudo();
+        return;
       }
 
       const bytes = await tts.arrayBuffer();
-      if (bytes.byteLength < 500) throw new Error("O servidor devolveu áudio vazio.");
+      // MP3 válido não cabe em 500 bytes: o que chega abaixo disso é corpo de
+      // erro que escapou com status 200, não áudio.
+      if (bytes.byteLength < 500) { mudo(); return; }
 
       await tocar(bytes);
       setPhase("falando");
-    } catch (e) {
-      // Voz é conforto, não função: a resposta escrita já está na tela.
-      setErro(e instanceof Error ? e.message : "Não consegui gerar o áudio.");
-      setPhase("parado");
+    } catch {
+      mudo();
     }
+  }
+
+  /**
+   * Encerra o turno sem ter falado, mantendo a conversa de pé.
+   *
+   * Mesmo re-armar do `src.onended` em `tocar()`, e a pausa existe pelo mesmo
+   * motivo lá: dar tempo do estado assentar antes do microfone reabrir.
+   */
+  function mudo() {
+    setPhase("parado");
+    if (loop.current) setTimeout(() => { if (loop.current) ouvir(); }, 450);
   }
 
   /**
@@ -393,7 +441,7 @@ export function VoiceAdit({
       {heard && phase !== "parado" && (
         <span className="text-[11.5px] text-ink-3 italic max-w-md truncate">“{heard}”</span>
       )}
-      {erro && <span className="text-[11px] text-down">{erro}</span>}
+      {erro && <span className="text-[11px] text-down">{guardError(erro)}</span>}
     </div>
   );
 }

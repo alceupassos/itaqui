@@ -38,15 +38,24 @@ export default function VisaoCEO() {
   const ue = useMemo(() => unitEconomics(d, scope, win), [d, scope, win]);
   const rev = useMemo(() => monthlyRevenue(d, scope), [d, scope]);
   const rr = useMemo(() => renewalStats(d, scope, win), [d, scope, win]);
-  const briefs = useMemo(() => ceoBriefs(d, scope), [d, scope]);
+  const briefs = useMemo(() => ceoBriefs(d, scope, win), [d, scope, win]);
   const daily = useMemo(() => dailyBriefing(d, scope), [d, scope]);
   const bud = useMemo(() => monthlyBudget(d, scope), [d, scope]);
   const cov = useMemo(() => cashCoverage(d, scope), [d, scope]);
   /* o Oráculo herda a unidade em foco, como qualquer outro assunto */
   const oraculoHref = hrefFor(HUBS.find((h) => h.id === "oraculo")!, scope === "grupo" ? null : scope);
 
+  /* Série do painel mensal: doze meses fixos, de propósito. Com o filtro em
+     "Mês" o traçado viraria uma barra solitária, que não é gráfico. Quem tem de
+     obedecer ao filtro são os números fechados do rodapé, não o desenho. */
   const last12 = rev.slice(m - 11, m + 1);
   const labels12 = d.months.slice(m - 11, m + 1);
+  /* Recorte do filtro — é daqui que saem melhor e pior mês da janela em vigor,
+     que antes eram extraídos dos doze meses desenhados e ignoravam o período. */
+  const winRev = rev.slice(win.from, win.to + 1);
+  const winLabels = d.months.slice(win.from, win.to + 1);
+  const bestMonth = Math.max(...winRev);
+  const worstMonth = Math.min(...winRev);
   const color = scopeColor(scope);
 
   const critical = insights.filter((i) => i.severity === "critico" || i.severity === "atencao").slice(0, 3);
@@ -112,6 +121,11 @@ export default function VisaoCEO() {
 
       {/* ---------------- linha 1: KPIs + composicao + prioridades ---------------- */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-4">
+        {/* Os dois primeiros cartões têm período próprio no rótulo — mês fechado e
+            acumulado do ano — e assim continuam: são as duas âncoras que o CEO
+            compara entre reuniões. Os outros dois já leem a janela do filtro, e é
+            por isso que cada hint diz sobre qual recorte está falando; a receita da
+            janela em si aparece agregada no painel de performance. */}
         <div className="xl:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <KpiCard
             label="Receita do mês"
@@ -123,7 +137,9 @@ export default function VisaoCEO() {
             icon={<IconChart />}
             delay={0}
             brief={briefs.receitaMes}
-            hint={`YoY ${fmtPctAbs(kpi.revenueYoY)} · recorrência ${fmtPctAbs(kpi.recurringShare)}`}
+            /* o valor e o YoY são do mês fechado, mas a recorrência vem da janela:
+               sem dizer de onde, o CEO lê os três como se fossem do mesmo período */
+            hint={`YoY ${fmtPctAbs(kpi.revenueYoY)} · recorrência ${fmtPctAbs(kpi.recurringShare)} (${win.label.toLowerCase()})`}
           />
           <KpiCard
             label="Receita acumulada (YTD)"
@@ -147,7 +163,7 @@ export default function VisaoCEO() {
             icon={<IconTarget />}
             delay={120}
             brief={briefs.margem}
-            hint={`Margem bruta ${fmtPctAbs(kpi.grossMarginPct)} · LTV/CAC ${ue.ltvCac.toFixed(1)}x`}
+            hint={`Margem bruta ${fmtPctAbs(kpi.grossMarginPct)} · LTV/CAC ${ue.ltvCac.toFixed(1)}x · ${win.label.toLowerCase()}`}
           />
           <KpiCard
             label="Receita em risco"
@@ -160,7 +176,9 @@ export default function VisaoCEO() {
             icon={<IconShield />}
             delay={180}
             brief={briefs.risco}
-            hint={`NRR ${fmtPctAbs(kpi.nrr)} · renovação ${fmtPctAbs(kpi.renewalRate)}`}
+            /* churn é anualizado por definição; NRR e renovação seguem a janela —
+               o rótulo separa os dois para não parecerem o mesmo recorte */
+            hint={`NRR ${fmtPctAbs(kpi.nrr)} · renovação ${fmtPctAbs(kpi.renewalRate)} · ${win.label.toLowerCase()}`}
           />
         </div>
 
@@ -254,7 +272,7 @@ export default function VisaoCEO() {
 
       {/* ---------------- linha 2: performance por unidade (barras 3D) ---------------- */}
       <Surface
-          data-help="Performance mensal|Receita realizada contra orçado nos últimos doze meses, com projeção à frente. As barras claras são passado; as translúcidas, o que ainda vai acontecer." delay={220} className="p-6 mb-4">
+          data-help="Performance mensal|Receita realizada contra orçado nos últimos doze meses, com projeção à frente. As barras claras são passado; as translúcidas, o que ainda vai acontecer. O desenho é sempre de doze meses, para haver tendência; os números do rodapé seguem o filtro de período." delay={220} className="p-6 mb-4">
         <PanelHeader
           eyebrow={`Performance mensal · ${labels12[0]} — ${labels12[labels12.length - 1]}`}
           title={`Receita ${scopeLabel(scope)}`}
@@ -274,16 +292,21 @@ export default function VisaoCEO() {
           height={196}
           badgeFormatter={(v) => String(Math.round(v / 100000))}
         />
+        {/* O rodapé é o contrato do filtro com o painel: o chip já dizia
+            "Agregado · <janela>" mas somava sempre os doze meses desenhados, e a
+            média dividia por doze mesmo com o filtro em Mês. Todos os números
+            daqui saem da janela; só o traçado acima permanece de doze meses. */}
         <div className="mt-5 pt-5 border-t border-line flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-            <Stat label="Média mensal" value={fmtCompact(last12.reduce((s, v) => s + v, 0) / 12)} />
-            <Stat label="Melhor mês" value={fmtCompact(Math.max(...last12))} hint={labels12[last12.indexOf(Math.max(...last12))]} color="var(--color-up)" />
-            <Stat label="Pior mês" value={fmtCompact(Math.min(...last12))} hint={labels12[last12.indexOf(Math.min(...last12))]} color="var(--color-down)" />
+            <Stat label="Média mensal" value={fmtCompact(kpi.revenueWindow / win.months)} hint={win.label.toLowerCase()} />
+            <Stat label="Melhor mês" value={fmtCompact(bestMonth)} hint={winLabels[winRev.indexOf(bestMonth)]} color="var(--color-up)" />
+            <Stat label="Pior mês" value={fmtCompact(worstMonth)} hint={winLabels[winRev.indexOf(worstMonth)]} color="var(--color-down)" />
+            <Stat label="vs. orçado" value={fmtPctAbs(kpi.budgetWindowGapPct)} hint={win.label.toLowerCase()} color={kpi.budgetWindowGapPct >= 0 ? "var(--color-up)" : "var(--color-down)"} />
             <Stat label="Momentum 6m" value={fmtPctAbs(look.momentum)} hint="vs. semestre anterior" color={look.momentum >= 0 ? "var(--color-up)" : "var(--color-down)"} />
           </div>
           <div className="chip px-4 py-2.5 flex items-center gap-3">
             <span className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-ink-3">Agregado · {win.label}</span>
-            <span className="text-[14px] font-semibold tnum text-lime">{fmtCompact(last12.reduce((s, v) => s + v, 0))}</span>
+            <span className="text-[14px] font-semibold tnum text-lime">{fmtCompact(kpi.revenueWindow)}</span>
           </div>
         </div>
       </Surface>
@@ -297,6 +320,9 @@ export default function VisaoCEO() {
             title="Previsão de receita — próximos 6 meses"
             right={<Badge tone="lime" size="xs">confiança {Math.round(look.confidence)}%</Badge>}
           />
+          {/* Dezoito meses de história não são recorte, são o que a projeção
+              precisa para a sazonalidade aparecer no traçado — encurtar isso
+              pelo filtro deixaria a banda de confiança sem lastro visual. */}
           <ForecastChart
             histLabels={d.months.slice(m - 17, m + 1)}
             history={rev.slice(m - 17, m + 1)}
@@ -410,11 +436,13 @@ export default function VisaoCEO() {
           data-help="Índice de saúde|Combinação de crescimento, margem, retenção e caixa num único número por unidade. Não substitui os indicadores, mas ordena para onde olhar primeiro." delay={380} className="p-5">
             <PanelHeader eyebrow="Índice de saúde" title="Termômetro do grupo" dense />
             <div className="flex items-center justify-around gap-3 py-2">
+              {/* Ponteiro no zero e cinza quando a janela não teve vencimento
+                  resolvido — verde ou âmbar afirmariam uma leitura inexistente. */}
               <Gauge
-                value={Math.max(0, Math.min(100, kpi.nrr - 40))}
+                value={kpi.nrr == null ? 0 : Math.max(0, Math.min(100, kpi.nrr - 40))}
                 label={fmtPctAbs(kpi.nrr)}
                 sub="NRR"
-                color={kpi.nrr >= 100 ? "var(--color-up)" : "var(--color-warn)"}
+                color={kpi.nrr == null ? "var(--color-ink-4)" : kpi.nrr >= 100 ? "var(--color-up)" : "var(--color-warn)"}
                 size={126}
               />
               <Gauge
@@ -428,7 +456,7 @@ export default function VisaoCEO() {
             <div className="mt-3 pt-4 border-t border-line">
               <HBars
                 items={[
-                  { label: "Renovação por receita", value: kpi.renewalRate, color: "var(--color-up)" },
+                  { label: "Renovação por receita", value: kpi.renewalRate ?? 0, color: "var(--color-up)" },
                   { label: "Margem de contribuição", value: kpi.contributionPct, color: "var(--color-lime)" },
                   { label: "Recorrência da receita", value: kpi.recurringShare, color: "var(--color-instituto)" },
                   { label: "Concentração top 10", value: kpi.top10Share, color: "var(--color-down)" },

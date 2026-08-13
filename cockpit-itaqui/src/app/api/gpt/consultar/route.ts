@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDataset } from "@/lib/data";
 import { answerLocally } from "@/lib/oracle";
 import { rateLimit, sanitizeQuestion } from "@/lib/security";
+import { guardPayload } from "@/lib/guard";
 import type { Scope } from "@/lib/analytics";
 
 /**
@@ -28,43 +29,47 @@ const VALID_SCOPES = new Set<Scope>(["grupo", "forum", "instituto", "distrito", 
 const DISCLAIMER =
   "Base sintética de demonstração. Os números são gerados por modelo, não são dados reais do Grupo Itaqui e não servem para decisão.";
 
+function ok(data: unknown, status = 200) {
+  return NextResponse.json(guardPayload(data), { status });
+}
+
 export async function POST(req: Request) {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
   const expected = process.env.GPT_ACTION_TOKEN;
 
   if (!expected || expected.length < 24) {
-    return NextResponse.json(
+    return ok(
       { erro: "Integração não configurada no servidor." },
-      { status: 503 },
+      503,
     );
   }
   if (!token || token !== expected) {
-    return NextResponse.json({ erro: "Não autorizado." }, { status: 401 });
+    return ok({ erro: "Não autorizado." }, 401);
   }
 
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "gpt";
   if (!rateLimit(ip, 30, 60_000).allowed) {
-    return NextResponse.json({ erro: "Muitas consultas em sequência." }, { status: 429 });
+    return ok({ erro: "Muitas consultas em sequência." }, 429);
   }
 
   let body: unknown;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ erro: "Requisição inválida." }, { status: 400 });
+    return ok({ erro: "Requisição inválida." }, 400);
   }
 
   const { pergunta, unidade } = (body ?? {}) as { pergunta?: unknown; unidade?: unknown };
   const scope: Scope = VALID_SCOPES.has(unidade as Scope) ? (unidade as Scope) : "grupo";
-  const guard = sanitizeQuestion(pergunta);
+  const gate = sanitizeQuestion(pergunta);
 
-  if (!guard.clean) {
-    return NextResponse.json({ erro: "O campo pergunta é obrigatório." }, { status: 400 });
+  if (!gate.clean) {
+    return ok({ erro: "O campo pergunta é obrigatório." }, 400);
   }
 
-  const r = answerLocally(getDataset(), scope, guard.clean);
+  const r = answerLocally(getDataset(), scope, gate.clean);
 
-  return NextResponse.json({
+  return ok({
     resposta: [r.headline, ...r.body].join("\n\n"),
     recomendacao: r.recommendation,
     indicadores: r.metrics.map((m) => ({ nome: m.label, valor: m.value, contexto: m.hint })),

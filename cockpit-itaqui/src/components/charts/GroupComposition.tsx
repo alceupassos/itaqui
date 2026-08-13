@@ -1,19 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fmtCompact, fmtPctAbs } from "@/lib/format";
+import { alpha } from "@/lib/theme";
 
 /**
- * Participação das unidades na receita do grupo.
+ * Participação de cada unidade na receita do grupo, em pizza.
  *
- * Barra 100% empilhada em vez de rosca por uma razão de conjunto: o cockpit já
- * tem dois elementos circulares de peso — o anel do contador de caixa e o gauge
- * de NRR. Um terceiro anel faria a tela parecer repetida. A barra também é a
- * forma que melhor sobrevive ao tema claro, porque é preenchimento sólido com
- * texto por cima, e não traço fino sobre fundo claro.
+ * A pizza é a forma que o olho lê como parte-do-todo sem precisar de rótulo —
+ * e é por isso que ela funciona aqui, onde a pergunta é "quanto do grupo é
+ * cada empresa" e não "quanto cada uma cresceu".
  *
- * As cores vêm das variáveis de tema (--color-forum e irmãs), não do hexadecimal
- * do dataset: no claro elas escurecem sozinhas e o rótulo continua legível.
+ * Ela desenha em varredura: as fatias aparecem no sentido horário, uma após a
+ * outra, como quem preenche um relógio. Não é enfeite — a ordem da animação é
+ * a ordem de tamanho, então o olho encontra a maior antes de o desenho
+ * terminar.
  */
 
 export interface CompositionItem {
@@ -30,79 +31,119 @@ const UNIT_VAR: Record<string, string> = {
   distrito: "var(--color-distrito)",
   invest: "var(--color-invest)",
 };
-
 const colorOf = (id: string) => UNIT_VAR[id] ?? "var(--color-lime)";
 
+const R = 78;          // raio da fatia
+const FURO = 46;       // furo central: dá lugar ao total sem virar rosca fina
+const CX = 96;
+const TAU = Math.PI * 2;
+
+/** Ponto na circunferência a partir do ângulo, com 12h como zero. */
+function ponto(ang: number, raio: number) {
+  const a = ang - Math.PI / 2;
+  return [CX + Math.cos(a) * raio, CX + Math.sin(a) * raio];
+}
+
+/** Caminho de uma fatia com furo — dois arcos e duas retas. */
+function fatia(de: number, ate: number, raio: number, furo: number) {
+  const grande = ate - de > Math.PI ? 1 : 0;
+  const [x1, y1] = ponto(de, raio);
+  const [x2, y2] = ponto(ate, raio);
+  const [x3, y3] = ponto(ate, furo);
+  const [x4, y4] = ponto(de, furo);
+  return `M${x1},${y1} A${raio},${raio} 0 ${grande} 1 ${x2},${y2} L${x3},${y3} A${furo},${furo} 0 ${grande} 0 ${x4},${y4} Z`;
+}
+
 export function GroupComposition({
-  items,
-  total,
-  caption,
-}: {
-  items: CompositionItem[];
-  total: number;
-  caption: string;
-}) {
-  // A barra entra vazia e preenche depois da montagem: sem isso a transição de
-  // largura não dispara e os segmentos aparecem prontos, sem crescimento.
-  const [grown, setGrown] = useState(false);
+  items, total, caption,
+}: { items: CompositionItem[]; total: number; caption: string }) {
+  const [aberto, setAberto] = useState(0);   // 0 a 1 — quanto da pizza já desenhou
   const [hover, setHover] = useState<string | null>(null);
 
-  useEffect(() => {
-    const t = requestAnimationFrame(() => setGrown(true));
-    return () => cancelAnimationFrame(t);
-  }, []);
-
-  const sorted = [...items].sort((a, b) => b.value - a.value);
+  const sorted = useMemo(() => [...items].sort((a, b) => b.value - a.value), [items]);
   const safeTotal = total > 0 ? total : 1;
 
+  /* Varredura em requestAnimationFrame, não em transição de CSS: um arco de
+     SVG não interpola sozinho, porque o caminho inteiro muda a cada quadro. */
+  useEffect(() => {
+    let frame = 0;
+    let inicio = 0;
+    const dura = 900;
+    const passo = (t: number) => {
+      if (!inicio) inicio = t;
+      const p = Math.min(1, (t - inicio) / dura);
+      // desaceleração no fim, para a última fatia assentar em vez de bater
+      setAberto(1 - Math.pow(1 - p, 3));
+      if (p < 1) frame = requestAnimationFrame(passo);
+    };
+    frame = requestAnimationFrame(passo);
+    return () => cancelAnimationFrame(frame);
+  }, [items, total]);
+
+  // ângulos acumulados de cada fatia
+  const fatias = useMemo(() => {
+    let acc = 0;
+    return sorted.map((it) => {
+      const parte = (it.value / safeTotal) * TAU;
+      const de = acc;
+      acc += parte;
+      return { it, de, ate: acc, share: (it.value / safeTotal) * 100 };
+    });
+  }, [sorted, safeTotal]);
+
+  const destaque = hover ? fatias.find((f) => f.it.id === hover) : null;
+
   return (
-    <div data-help="Composição do grupo|Quanto da receita do grupo vem de cada unidade na janela escolhida. A barra soma sempre 100%: serve para ver dependência e desequilíbrio, não crescimento. A variação ao lado de cada linha é contra a janela anterior — é ali que aparece quem está puxando e quem está segurando o grupo.">
-      {/* ---------------------------------------------------------- barra */}
-      <div
-        className="relative flex w-full overflow-hidden rounded-[13px] inset-well"
-        style={{ height: 54, padding: 3, gap: 3 }}
-        onMouseLeave={() => setHover(null)}
-      >
-        {sorted.map((it, i) => {
-          const share = (it.value / safeTotal) * 100;
-          const dim = hover !== null && hover !== it.id;
-          return (
-            <div
-              key={it.id}
-              onMouseEnter={() => setHover(it.id)}
-              className="relative grid place-items-center overflow-hidden rounded-[10px] cursor-default"
-              style={{
-                width: grown ? `${share}%` : "0%",
-                background: `linear-gradient(180deg, color-mix(in srgb, ${colorOf(it.id)} 88%, white), ${colorOf(it.id)})`,
-                boxShadow: `inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.14)`,
-                opacity: dim ? 0.45 : 1,
-                filter: hover === it.id ? "brightness(1.08)" : undefined,
-                transition:
-                  "width 900ms cubic-bezier(.16,.84,.28,1), opacity 260ms ease, filter 260ms ease",
-                transitionDelay: grown ? `${i * 90}ms` : "0ms",
-              }}
-            >
-              {/* o rótulo só entra onde cabe — abaixo disso ele vira ruído */}
-              {share >= 14 && (
-                <div className="px-2 text-center leading-none" style={{ color: "var(--on-unit)" }}>
-                  <div className="text-[8.5px] font-bold uppercase tracking-[0.14em] opacity-80">
-                    {it.short}
-                  </div>
-                  <div className="text-[14px] font-semibold tnum mt-1">{share.toFixed(1)}%</div>
-                </div>
-              )}
-            </div>
-          );
-        })}
+    <div data-help="Composição do grupo|Quanto da receita do grupo vem de cada unidade na janela escolhida. A pizza soma sempre 100%: serve para ver dependência e desequilíbrio, não crescimento. A variação ao lado de cada linha é contra a janela anterior — é ali que aparece quem está puxando e quem está segurando o grupo.">
+      <div className="flex items-center justify-center py-1">
+        <svg width="192" height="192" viewBox="0 0 192 192" onMouseLeave={() => setHover(null)}>
+          {/* trilho do furo, para a pizza não flutuar no vazio */}
+          <circle cx={CX} cy={CX} r={(R + FURO) / 2} fill="none" stroke="var(--well-a)" strokeWidth={R - FURO} />
+
+          {fatias.map(({ it, de, ate, share }) => {
+            const fim = Math.min(ate, TAU * aberto);
+            if (fim <= de) return null;
+            const ativa = hover === it.id;
+            const apagada = hover !== null && !ativa;
+            return (
+              <path
+                key={it.id}
+                d={fatia(de, fim, ativa ? R + 5 : R, FURO)}
+                fill={colorOf(it.id)}
+                opacity={apagada ? 0.32 : 1}
+                onMouseEnter={() => setHover(it.id)}
+                style={{
+                  transition: "opacity 240ms ease",
+                  filter: ativa ? `drop-shadow(0 4px 14px ${alpha(colorOf(it.id), 55)})` : undefined,
+                  cursor: "default",
+                }}
+              />
+            );
+          })}
+
+          {/* Centro: total, ou a fatia sob o mouse.
+              O furo tem 92px de diâmetro. "R$ 87,3 mi" a 19px passa disso e
+              vaza por cima da pizza — por isso o corpo cai para 16px, a linha
+              de baixo encurta e as duas ganham respiro entre si. O texto do
+              rodapé também sai daqui: legenda longa não cabe em furo. */}
+          <text x={CX} y={CX - 3} textAnchor="middle" className="tnum"
+            style={{ fill: destaque ? colorOf(destaque.it.id) : "var(--color-ink)", fontSize: 16, fontWeight: 600 }}>
+            {destaque ? `${destaque.share.toFixed(1)}%` : fmtCompact(total)}
+          </text>
+          <text x={CX} y={CX + 13} textAnchor="middle"
+            style={{ fill: "var(--color-ink-3)", fontSize: 8, letterSpacing: "0.12em" }}>
+            {destaque ? destaque.it.short : "TOTAL"}
+          </text>
+        </svg>
       </div>
 
-      <div className="mt-2 text-[10px] text-ink-4 tnum">{caption}</div>
+      {/* a janela em vigor vive fora do furo, onde há largura para ela */}
+      <div className="text-center text-[10px] text-ink-4 tnum -mt-1">{caption}</div>
 
       {/* ---------------------------------------------------------- legenda */}
-      <div className="mt-3.5 space-y-px">
-        {sorted.map((it, i) => {
-          const share = (it.value / safeTotal) * 100;
-          const active = hover === it.id;
+      <div className="mt-3 space-y-px">
+        {fatias.map(({ it, share }, i) => {
+          const ativa = hover === it.id;
           return (
             <div
               key={it.id}
@@ -110,19 +151,16 @@ export function GroupComposition({
               onMouseLeave={() => setHover(null)}
               className="flex items-center gap-2.5 px-2 py-2 rounded-[9px] transition-colors"
               style={{
-                background: active ? "var(--hover)" : "transparent",
-                animation: `countUp 520ms cubic-bezier(.16,.84,.28,1) ${240 + i * 70}ms both`,
+                background: ativa ? "var(--hover)" : "transparent",
+                animation: `countUp 520ms cubic-bezier(.16,.84,.28,1) ${300 + i * 70}ms both`,
               }}
             >
               <span
                 className="w-[8px] h-[8px] rounded-full shrink-0 transition-transform"
-                style={{
-                  background: colorOf(it.id),
-                  transform: active ? "scale(1.5)" : "none",
-                }}
+                style={{ background: colorOf(it.id), transform: ativa ? "scale(1.5)" : "none" }}
               />
               <span className="flex-1 min-w-0 text-[11.5px] text-ink-2 truncate">{it.label}</span>
-              <span className="text-[11px] text-ink-3 tnum tabular-nums">{fmtCompact(it.value)}</span>
+              <span className="text-[11px] text-ink-3 tnum">{fmtCompact(it.value)}</span>
               <span className="text-[12.5px] font-semibold text-ink tnum w-[52px] text-right">
                 {share.toFixed(1)}%
               </span>

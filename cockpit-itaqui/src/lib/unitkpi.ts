@@ -53,22 +53,46 @@ export function buildDossier(d: Dataset, unit: UnitId, win?: Win): UnitDossier {
   const { rec } = monthlyRecurring(d, unit);
   const kpi = headline(d, unit, w);
   const rr = renewalStats(d, unit, w);
+  /**
+   * A taxa que alimenta projeção é sempre a de doze meses, não a da janela.
+   *
+   * Duas razões, e a segunda só ficou visível agora. A primeira é semântica: a
+   * nota do sinal diz "taxa histórica", e histórico de um mês não é histórico.
+   * A segunda é que a taxa da janela pode não existir — quando nenhum contrato
+   * venceu no período ela é `null`, e projetar receita a partir de ausência de
+   * medição produziria zero com cara de previsão.
+   */
+  const rrHist = renewalStats(d, unit, defaultWin(d));
   const ch = churnStats(d, unit, w);
   const ar = arStats(d, unit, w);
   const con = concentration(d, unit, w);
   const ue = unitEconomics(d, unit, w);
   const prods = productTable(d, unit, w);
   const clients = clientTable(d, unit, w);
-  const inis = d.initiatives.filter((i) => i.unit === unit);
-  const rev12 = sumRange(rev, w.from, w.to);
+  /* "Edições no período" e "Turmas no período" contavam o dataset inteiro —
+     trinta e um meses de iniciativas ao lado de uma receita de janela. Com o
+     recorte, o ticket por participante e a ocupação passam a falar do mesmo
+     período que a receita com que são comparados. */
+  const inis = d.initiatives.filter((i) => i.unit === unit && i.month >= w.from && i.month <= w.to);
+  const revWin = sumRange(rev, w.from, w.to);
+  /* Séries de apoio (faísca, regressão) nunca encolhem abaixo de doze pontos:
+     regressão sobre um ponto devolve inclinação zero e faísca de um ponto não
+     desenha nada. O filtro manda nos números agregados, não no histórico que
+     serve de contexto para eles. */
+  const serieFrom = Math.max(0, w.to - Math.max(12, w.months) + 1);
   const fc = forecastOf(rev.slice(0, m + 1), 3);
-  const trend = linearTrend(rev.slice(m - 11, m + 1));
+  const trend = linearTrend(rev.slice(serieFrom, w.to + 1));
+
+  /* A receita em risco é o pipeline dos próximos seis meses e não encolhe com o
+     filtro; medi-la contra a receita de um mês jogaria toda unidade para
+     "crítico". A base de comparação é a janela anualizada, como no churn. */
+  const revAnualizada = revWin * (12 / Math.max(1, w.months));
 
   const commonWatch: UnitDossier["watchlist"] = [
     {
       label: "Receita em risco de renovação",
       value: fmtCompact(rr.atRisk),
-      severity: rr.atRisk > rev12 * 0.12 ? "critico" : rr.atRisk > rev12 * 0.06 ? "atencao" : "ok",
+      severity: rr.atRisk > revAnualizada * 0.12 ? "critico" : rr.atRisk > revAnualizada * 0.06 ? "atencao" : "ok",
     },
     {
       label: "Carteira vencida",
@@ -108,10 +132,13 @@ export function buildDossier(d: Dataset, unit: UnitId, win?: Win): UnitDossier {
     },
   ];
 
+  /* O valor já vinha da janela; o rótulo e o YoY é que continuavam presos a doze
+     meses e ao YTD — com o filtro em "Mês" o card mostrava a receita de um mês
+     rotulada como 12m e comparada com o acumulado do ano anterior. */
   const commonFund: UnitMetric[] = [
-    { label: "Receita 12m", value: fmtCompact(rev12), raw: rev12, series: rev.slice(m - 11, m + 1), hint: `${fmtPctAbs(kpi.revenueYtdYoY)} YoY` },
+    { label: `Receita · ${w.label.toLowerCase()}`, value: fmtCompact(revWin), raw: revWin, series: rev.slice(serieFrom, w.to + 1), hint: `${fmtPctAbs(kpi.revenueWindowYoY)} YoY` },
     { label: "Margem de contribuição", value: fmtPctAbs(kpi.contributionPct), raw: kpi.contributionPct, hint: `EBITDA ${fmtPctAbs(kpi.ebitdaPct)}`, tone: kpi.contributionPct > 45 ? "up" : "warn" },
-    { label: "Receita recorrente", value: fmtPctAbs(kpi.recurringShare), raw: kpi.recurringShare, series: rec.slice(m - 11, m + 1), hint: "previsibilidade de caixa" },
+    { label: "Receita recorrente", value: fmtPctAbs(kpi.recurringShare), raw: kpi.recurringShare, series: rec.slice(serieFrom, w.to + 1), hint: "previsibilidade de caixa" },
     { label: "LTV / CAC", value: `${ue.ltvCac.toFixed(1)}x`, raw: ue.ltvCac, hint: `payback ${ue.payback.toFixed(1)} meses`, tone: ue.ltvCac > 3 ? "up" : "warn" },
   ];
 
@@ -137,9 +164,9 @@ export function buildDossier(d: Dataset, unit: UnitId, win?: Win): UnitDossier {
         ],
         fundamentals: [
           ...commonFund,
-          { label: "Receita de eventos", value: fmtCompact(sum(eventos)), raw: sum(eventos), hint: `${fmtPctAbs((sum(eventos) / rev12) * 100)} do mix` },
-          { label: "Receita de mídia", value: fmtCompact(sum(midia)), raw: sum(midia), hint: `${fmtPctAbs((sum(midia) / rev12) * 100)} do mix`, tone: "up" },
-          { label: "Receita de inteligência", value: fmtCompact(sum(intel)), raw: sum(intel), hint: `${fmtPctAbs((sum(intel) / rev12) * 100)} do mix` },
+          { label: "Receita de eventos", value: fmtCompact(sum(eventos)), raw: sum(eventos), hint: `${fmtPctAbs((sum(eventos) / revWin) * 100)} do mix` },
+          { label: "Receita de mídia", value: fmtCompact(sum(midia)), raw: sum(midia), hint: `${fmtPctAbs((sum(midia) / revWin) * 100)} do mix`, tone: "up" },
+          { label: "Receita de inteligência", value: fmtCompact(sum(intel)), raw: sum(intel), hint: `${fmtPctAbs((sum(intel) / revWin) * 100)} do mix` },
           { label: "Ticket médio de cota", value: fmtCompact(cotasMedia), raw: cotasMedia, hint: "por patrocinador" },
           { label: "Ocupação média das edições", value: fmtPctAbs(ocup * 100), raw: ocup * 100, hint: `${inis.length} edições no período`, tone: ocup > 0.8 ? "up" : "warn" },
           { label: "Patrocinadores ativos", value: String(clients.length), raw: clients.length, hint: `${con.multiUnitClients} também compram de outra unidade` },
@@ -148,17 +175,17 @@ export function buildDossier(d: Dataset, unit: UnitId, win?: Win): UnitDossier {
           ...baseSignals,
           {
             label: "Cotas a renovar na próxima edição",
-            now: rr.buckets[2]?.value ?? 0, projected: (rr.buckets[2]?.value ?? 0) * (rr.rateRevenue / 100),
-            unit: "R$", confidence: 82, direction: dir(rr.rateRevenue - 75),
-            note: `Taxa histórica de renovação de ${fmtPctAbs(rr.rateRevenue)} aplicada à janela de 90 dias.`,
+            now: rr.buckets[2]?.value ?? 0, projected: (rr.buckets[2]?.value ?? 0) * ((rrHist.rateRevenue ?? 0) / 100),
+            unit: "R$", confidence: 82, direction: dir((rrHist.rateRevenue ?? 0) - 75),
+            note: `Taxa histórica de renovação de ${fmtPctAbs(rrHist.rateRevenue)} (12 meses) aplicada à janela de 90 dias.`,
           },
         ],
         watchlist: [
           ...commonWatch,
           {
             label: "Dependência de eventos no mix",
-            value: fmtPctAbs((sum(eventos) / rev12) * 100),
-            severity: sum(eventos) / rev12 > 0.55 ? "atencao" : "ok",
+            value: fmtPctAbs((sum(eventos) / revWin) * 100),
+            severity: sum(eventos) / revWin > 0.55 ? "atencao" : "ok",
           },
         ],
         playbook: [
@@ -177,7 +204,7 @@ export function buildDossier(d: Dataset, unit: UnitId, win?: Win): UnitDossier {
       const turmas = inis.length;
       const ocup = turmas ? inis.reduce((s, i) => s + i.occupancy, 0) / turmas : 0;
       const alunos = inis.reduce((s, i) => s + Math.round(i.capacity * i.occupancy), 0);
-      const ticket = alunos ? rev12 / alunos : 0;
+      const ticket = alunos ? revWin / alunos : 0;
       const npsMed = clients.length ? clients.reduce((s, c) => s + c.client.nps, 0) / clients.length : 0;
       return {
         id: unit,
@@ -192,8 +219,8 @@ export function buildDossier(d: Dataset, unit: UnitId, win?: Win): UnitDossier {
         ],
         fundamentals: [
           ...commonFund,
-          { label: "Programas abertos", value: fmtCompact(sum(abertos)), raw: sum(abertos), hint: `${fmtPctAbs((sum(abertos) / rev12) * 100)} do mix` },
-          { label: "Programas fechados", value: fmtCompact(sum(fechados)), raw: sum(fechados), hint: `${fmtPctAbs((sum(fechados) / rev12) * 100)} do mix`, tone: "up" },
+          { label: "Programas abertos", value: fmtCompact(sum(abertos)), raw: sum(abertos), hint: `${fmtPctAbs((sum(abertos) / revWin) * 100)} do mix` },
+          { label: "Programas fechados", value: fmtCompact(sum(fechados)), raw: sum(fechados), hint: `${fmtPctAbs((sum(fechados) / revWin) * 100)} do mix`, tone: "up" },
           { label: "Turmas no período", value: String(turmas), raw: turmas, hint: `${alunos} participantes` },
           { label: "Ocupação média", value: fmtPctAbs(ocup * 100), raw: ocup * 100, tone: ocup > 0.8 ? "up" : "warn", hint: "vs. capacidade contratada" },
           { label: "Ticket por participante", value: fmtCompact(ticket), raw: ticket },
@@ -228,7 +255,9 @@ export function buildDossier(d: Dataset, unit: UnitId, win?: Win): UnitDossier {
       const espacos = prods.filter((p) => p.line === "Espaços" || p.line === "Comunidade");
       const sum = (arr: typeof prods) => arr.reduce((s, p) => s + p.revenue12, 0);
       const ocup = inis.length ? inis.reduce((s, i) => s + i.occupancy, 0) / inis.length : 0;
-      const recorrente = sumRange(rec, m - 11, m);
+      // recorrente vinha de doze meses fixos e era dividido pela receita da
+      // janela: com o filtro em "Mês" a base recorrente passava de 100% da receita
+      const recorrente = sumRange(rec, w.from, w.to);
       return {
         id: unit,
         headline: "Território, comunidade e real estate — receita de ativo e de uso",
@@ -242,11 +271,11 @@ export function buildDossier(d: Dataset, unit: UnitId, win?: Win): UnitDossier {
         ],
         fundamentals: [
           ...commonFund,
-          { label: "Real estate", value: fmtCompact(sum(realEstate)), raw: sum(realEstate), hint: `${fmtPctAbs((sum(realEstate) / rev12) * 100)} do mix` },
+          { label: "Real estate", value: fmtCompact(sum(realEstate)), raw: sum(realEstate), hint: `${fmtPctAbs((sum(realEstate) / revWin) * 100)} do mix` },
           { label: "Empresas residentes", value: fmtCompact(sum(residentes)), raw: sum(residentes), hint: "receita recorrente", tone: "up" },
-          { label: "Espaços e comunidade", value: fmtCompact(sum(espacos)), raw: sum(espacos), hint: `${fmtPctAbs((sum(espacos) / rev12) * 100)} do mix` },
+          { label: "Espaços e comunidade", value: fmtCompact(sum(espacos)), raw: sum(espacos), hint: `${fmtPctAbs((sum(espacos) / revWin) * 100)} do mix` },
           { label: "Ocupação média dos espaços", value: fmtPctAbs(ocup * 100), raw: ocup * 100, tone: ocup > 0.75 ? "up" : "warn" },
-          { label: "Base recorrente 12m", value: fmtCompact(recorrente), raw: recorrente, hint: `${fmtPctAbs((recorrente / rev12) * 100)} da receita` },
+          { label: `Base recorrente · ${w.label.toLowerCase()}`, value: fmtCompact(recorrente), raw: recorrente, hint: `${fmtPctAbs((recorrente / revWin) * 100)} da receita` },
           { label: "Contratos ativos", value: String(clients.reduce((s, c) => s + c.contracts, 0)), raw: clients.reduce((s, c) => s + c.contracts, 0), hint: `${clients.length} clientes` },
         ],
         signals: [
@@ -260,7 +289,7 @@ export function buildDossier(d: Dataset, unit: UnitId, win?: Win): UnitDossier {
         ],
         watchlist: [
           ...commonWatch,
-          { label: "Dependência de real estate", value: fmtPctAbs((sum(realEstate) / rev12) * 100), severity: sum(realEstate) / rev12 > 0.45 ? "atencao" : "ok" },
+          { label: "Dependência de real estate", value: fmtPctAbs((sum(realEstate) / revWin) * 100), severity: sum(realEstate) / revWin > 0.45 ? "atencao" : "ok" },
         ],
         playbook: [
           { title: "Converter uso em contrato recorrente", detail: "Empresas que hoje usam o espaço para imersões pontuais são a base natural para contratos de residente — receita previsível sobre custo fixo já existente.", owner: "Diretoria de Operações", horizon: "2 trimestres" },

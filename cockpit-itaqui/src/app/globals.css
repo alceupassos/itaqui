@@ -409,8 +409,30 @@
 @keyframes ringSpin { to { transform: rotate(360deg); } }
 .ring-spin { animation: ringSpin 14s linear infinite; transform-origin: center; }
 
+/**
+ * Movimento reduzido: desliga o supérfluo, preserva o que carrega informação.
+ *
+ * A regra anterior usava `*` e apagava tudo — inclusive o deslize das faixas de
+ * PULSO e AÇÃO, que não é enfeite: é como o conteúdo que não cabe na largura
+ * chega ao olho. Congelado, o ticker vira uma frase cortada pela metade, e o
+ * usuário nunca vê o resto. Isso não é acessibilidade, é perda de conteúdo.
+ *
+ * Muita máquina vem com essa preferência ligada de fábrica, então a regra larga
+ * demais parava o cockpit em metade dos computadores.
+ *
+ * Ficam de fora: entrada de elementos, respiração do ambiente, brilhos e
+ * pulsos. Continuam: ticker e barra de tempo, que existem para informar.
+ */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  .animate-rise, .bar-grow, .line-draw, .area-fade, .pop-in, .count-up,
+  .brief-panel, .bar-slide, .ring-draw, .digit-roll, .shimmer, .sweep,
+  .floaty, .breathe, .breathe-slow, .glow-pulse, .risk-pulse, .filament,
+  .pulse-dot, .sparkle, .orbita, .lift {
+    animation: none !important;
+    transition-duration: .001ms !important;
+  }
+  /* o ticker desacelera em vez de parar — segue legível, sem incomodar */
+  .app-ambient { opacity: calc(var(--ambient-opacity) * 0.5); }
 }
 
 .tnum { font-variant-numeric: tabular-nums; }
@@ -537,3 +559,18 @@
   0%, 100% { height: 4px; }
   50%      { height: 15px; }
 }
+
+/* Órbita do ícone flutuante de voz.
+   Raio de 5px e volta completa em 11s. Os números são o ponto: precisa registrar
+   como "vivo" na visão periférica e nunca competir com o dado que está sendo
+   lido — a conversa pode durar minutos, e movimento grande viraria distração
+   permanente. Quatro pontos-chave descrevem o círculo. */
+@keyframes orbita {
+  0%   { transform: translate(0, -5px); }
+  25%  { transform: translate(5px, 0); }
+  50%  { transform: translate(0, 5px); }
+  75%  { transform: translate(-5px, 0); }
+  100% { transform: translate(0, -5px); }
+}
+.orbita { animation: orbita 11s linear infinite; }
+

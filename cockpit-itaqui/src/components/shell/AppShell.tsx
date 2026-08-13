@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { SCOPES } from "@/lib/analytics";
 import { UNITS } from "@/lib/data";
 import { HUBS, hrefFor } from "@/lib/nav";
@@ -14,7 +14,7 @@ import { LiveTicker } from "./LiveTicker";
 import { ThemeToggle } from "./ThemeToggle";
 import { HelpLayer } from "./HelpLayer";
 import { Notifications } from "./Notifications";
-import { VoiceAdit } from "@/components/hubs/VoiceAdit";
+import { VoiceLive } from "@/components/hubs/VoiceLive";
 import { ScopeProvider, useScope, type Period } from "./ScopeContext";
 import {
   IconGrid, IconChart, IconUsers, IconRefresh, IconWallet, IconOracle,
@@ -145,9 +145,13 @@ function TopBar() {
   const unit = scope === "grupo" ? null : scope;
   return (
     <header className="flex items-center justify-between gap-6 mb-5">
-      <div className="flex items-center gap-7 min-w-0">
+      {/* min-w-0 no grupo E na faixa de abas: sem os dois, os links com
+          whitespace-nowrap impedem o flex de encolher e a faixa invade os
+          controles da direita — era isso que punha o "?" por cima de
+          "Metodologia". Faltando espaço, as abas rolam em vez de sobrepor. */}
+      <div className="flex items-center gap-7 min-w-0 flex-1">
         <Logo />
-        <div className="hidden xl:flex items-center gap-1.5 p-1.5 chip">
+        <div className="hidden xl:flex items-center gap-1.5 p-1.5 chip min-w-0 overflow-x-auto scroll-x-soft">
           {HUBS.map((h) => (
             <Link
               key={h.id}
@@ -166,7 +170,6 @@ function TopBar() {
       <div className="flex items-center gap-3 shrink-0">
         <DisplayToggles />
         <ThemeToggle />
-        <div className="lg:hidden"><CommandPalette /></div>
         <Notifications />
         <LogoutButton />
         <div
@@ -285,6 +288,27 @@ function FilterBar({ title, subtitle }: { title: string; subtitle: string }) {
   const { scope, setScope, period, setPeriod, dataset, win } = useScope();
   const [openScope, setOpenScope] = useState(false);
   const [openPeriod, setOpenPeriod] = useState(false);
+
+  /* Menu que só fecha no próprio gatilho fica flutuando sobre o conteúdo
+     enquanto o apresentador clica em outro lugar. Clicar fora e Esc fecham. */
+  const caixa = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!openScope && !openPeriod) return;
+    const fora = (e: MouseEvent) => {
+      if (!caixa.current?.contains(e.target as Node)) { setOpenScope(false); setOpenPeriod(false); }
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();          // não deixa o Esc vazar e desligar o modo explicativo
+      setOpenScope(false); setOpenPeriod(false);
+    };
+    document.addEventListener("mousedown", fora);
+    document.addEventListener("keydown", esc, true);
+    return () => {
+      document.removeEventListener("mousedown", fora);
+      document.removeEventListener("keydown", esc, true);
+    };
+  }, [openScope, openPeriod]);
   const current = SCOPES.find((s) => s.id === scope)!;
   const months = dataset.months;
   const range = win.months === 1 ? months[win.to] : `${months[Math.max(0, win.from)]} → ${months[win.to]}`;
@@ -307,9 +331,11 @@ function FilterBar({ title, subtitle }: { title: string; subtitle: string }) {
       <ScopeWatermark />
 
 
-      <div className="flex items-center gap-2.5 flex-wrap">
+      <div className="flex items-center gap-2.5 flex-wrap" ref={caixa}>
         <div className="relative">
           <button
+            aria-expanded={openScope}
+            aria-haspopup="listbox"
             onClick={() => { setOpenScope((v) => !v); setOpenPeriod(false); }}
             className="chip px-3.5 py-2.5 flex items-center gap-2.5 text-[11.5px] hover:border-lime/40 transition-colors"
           >
@@ -338,6 +364,8 @@ function FilterBar({ title, subtitle }: { title: string; subtitle: string }) {
 
         <div className="relative">
           <button
+            aria-expanded={openPeriod}
+            aria-haspopup="listbox"
             onClick={() => { setOpenPeriod((v) => !v); setOpenScope(false); }}
             className="chip px-3.5 py-2.5 flex items-center gap-2.5 text-[11.5px] hover:border-lime/40 transition-colors"
           >
@@ -399,7 +427,7 @@ function FilterBar({ title, subtitle }: { title: string; subtitle: string }) {
 function OpenAiLink() {
   return (
     <span
-      className="hidden 2xl:flex items-center gap-2 chip px-2.5 h-9 select-none shrink-0"
+      className="hidden lg:flex items-center gap-2 chip px-2 h-9 select-none shrink-0"
       data-help="Ponte com o ChatGPT|O cockpit expõe uma consulta autenticada que o ChatGPT do CEO usa para perguntar sobre os números daqui. A resposta sai do mesmo motor analítico da tela — uma fonte de número só, sem cópia paralela. A chave é individual e vive no servidor; este selo apenas mostra que a ponte está publicada."
       title="Conectado ao ChatGPT — o Oráculo responde consultas externas autenticadas"
     >
@@ -476,7 +504,7 @@ function IconSwitch({
               color: "#0C1A08",
               boxShadow: "inset 0 1px 0 rgba(255,255,255,.55), 0 6px 16px -8px rgb(var(--accent-rgb) / .55)",
             }
-          : { color: "var(--color-ink-4)" }
+          : { color: "var(--color-ink-2)" }
       }
     >
       <svg
@@ -496,13 +524,22 @@ function UnitStrip() {
 
   /* Metodologia e governança valem para o grupo inteiro: não há recorte por
      unidade, e mostrar a faixa desabilitada seria pior do que não mostrar. */
+  /* Busca e voz não pertencem à faixa de unidades — pertencem à tela. Antes
+     esta saída antecipada levava as duas embora, e o ⌘K parecia morto
+     justamente aqui, na única tela sem recorte por unidade. */
   if (!hub.unitHref) {
     return (
-      <div className="mb-5 chip px-4 py-2.5 inline-flex items-center gap-2.5">
-        <span className="w-[7px] h-[7px] rounded-full" style={{ background: "var(--color-lime)" }} />
-        <span className="text-[11px] text-ink-2">
-          Este assunto vale para o grupo inteiro — não há recorte por unidade.
-        </span>
+      <div className="flex items-center gap-2.5 mb-5">
+        <div className="chip px-4 py-2.5 inline-flex items-center gap-2.5 shrink-0">
+          <span className="w-[7px] h-[7px] rounded-full" style={{ background: "var(--color-lime)" }} />
+          <span className="text-[11px] text-ink-2">
+            Este assunto vale para o grupo inteiro — não há recorte por unidade.
+          </span>
+        </div>
+        <div className="hidden lg:flex flex-1 justify-end pl-4 min-w-[220px] items-center gap-2">
+          <CommandPalette wide />
+          <VoiceLive scope={scope} />
+        </div>
       </div>
     );
   }
@@ -550,10 +587,12 @@ function UnitStrip() {
           ocupa a folga à direita das unidades, que sobrava vazia, e passa a ter
           largura de campo de verdade em vez de largura de ícone. */}
       {/* Busca e voz lado a lado: são as duas portas de entrada por pergunta —
-          uma escrita, outra falada. O microfone aqui é conversa contínua. */}
+          uma escrita, outra falada. O microfone aqui abre conversa em tempo
+          real, que interrompe, troca de assunto e sobrevive à troca de tela.
+          O do Oráculo é outra coisa — lá ele dita a pergunta. */}
       <div className="hidden lg:flex flex-1 justify-end pl-4 min-w-[220px] items-center gap-2">
         <CommandPalette wide />
-        <VoiceAdit scope={scope} compact continuo />
+        <VoiceLive scope={scope} />
       </div>
     </div>
   );

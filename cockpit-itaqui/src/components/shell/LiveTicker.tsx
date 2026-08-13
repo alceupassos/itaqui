@@ -65,8 +65,13 @@ export function LiveTicker() {
       { label: "vs. orçado", value: fmtPctAbs(k.budgetYtdGapPct), tone: k.budgetYtdGapPct >= 0 ? "up" : "down", hint: "YTD", href: to("receita") },
       { label: "Projeção do ano", value: fmtCompact(look.yearProjection), tone: "lime", hint: `confiança ${Math.round(look.confidence)}%`, href: to("oraculo") },
       { label: "EBITDA", value: fmtPctAbs(k.ebitdaPct), tone: k.ebitdaPct >= 20 ? "up" : "warn", hint: `contribuição ${fmtPctAbs(k.contributionPct)}`, href: to("receita") },
-      { label: "NRR", value: fmtPctAbs(k.nrr), tone: k.nrr >= 100 ? "up" : "warn", hint: `renovação ${fmtPctAbs(k.renewalRate)}`, href: to("renovacoes") },
-      { label: "Churn 12m", value: fmtPctAbs(k.churnRate12m), tone: k.churnRate12m > 12 ? "down" : "neutral", hint: fmtCompact(ch.revenue12m) + " perdidos", href: to("renovacoes") },
+      { label: "NRR", value: fmtPctAbs(k.nrr), tone: k.nrr == null ? "neutral" : k.nrr >= 100 ? "up" : "warn", hint: `renovação ${fmtPctAbs(k.renewalRate)}`, href: to("renovacoes") },
+      /* A taxa é anualizada — "Churn 12m" está certo. Já a receita perdida é a
+         soma crua dentro da janela, e sem dizer isso a faixa exibia a perda de
+         um mês colada num rótulo que anuncia doze. O ticker roda em todas as
+         telas e é a única peça sem indicação de recorte; sem o sufixo, o mesmo
+         item muda de valor ao trocar o filtro sem nada explicar por quê. */
+      { label: "Churn 12m", value: fmtPctAbs(k.churnRate12m), tone: k.churnRate12m > 12 ? "down" : "neutral", hint: `${fmtCompact(ch.revenue12m)} perdidos · ${win.label.toLowerCase()}`, href: to("renovacoes") },
       { label: "Receita em risco", value: fmtCompact(k.revenueAtRisk), tone: "down", hint: "180 dias", href: to("renovacoes") },
       { label: "Carteira vencida", value: fmtCompact(ar.overdue), tone: ar.overdueRate > 12 ? "down" : "warn", hint: fmtPctAbs(ar.overdueRate), href: to("caixa") },
       { label: "DSO", value: `${Math.round(ar.dso)} d`, tone: ar.dso > 70 ? "warn" : "neutral", hint: `atraso médio ${Math.round(ar.avgDelay)} d`, href: to("caixa") },

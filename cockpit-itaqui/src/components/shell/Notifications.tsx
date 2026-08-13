@@ -112,7 +112,7 @@ export function Notifications() {
         title={cfg.on ? `Avisos ligados — 1 card a cada ${cfg.every} min` : `${queue.length} alertas · ligar avisos`}
         data-help={`Avisos|${queue.length} alertas selecionados para a unidade em foco, de ${all.length} abertos. Ligado, um card entra pela direita, fica ${cfg.dwell} segundos e sai, revezando entre eles a cada ${cfg.every} minutos. Este botão só liga e desliga — as regras ficam na engrenagem ao lado.`}
         className="chip w-9 h-9 grid place-items-center transition-all relative"
-        style={cfg.on ? ON_STYLE : { color: "var(--color-ink-3)" }}
+        style={cfg.on ? ON_STYLE : { color: "var(--color-ink-2)" }}
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
           <path d="M18 8.6a6 6 0 10-12 0c0 5.2-2 6.8-2 6.8h16s-2-1.6-2-6.8" />
@@ -178,7 +178,7 @@ export function Notifications() {
           title="Configurações de avisos"
           data-help="Configurações de avisos|Define as regras: de quanto em quanto tempo um card aparece, quantos segundos fica na tela e quais severidades têm direito de interromper. O padrão só deixa passar críticos e atenção — oportunidade e resultado positivo são leitura, não interrupção."
           className="chip w-9 h-9 grid place-items-center transition-colors"
-          style={{ color: openCfg ? "var(--color-lime)" : "var(--color-ink-3)" }}
+          style={{ color: openCfg ? "var(--color-lime)" : "var(--color-ink-2)" }}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="3.1" />

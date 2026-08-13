@@ -45,10 +45,17 @@ export default function ReceitaHub() {
   const lines = useMemo(() => ["todas", ...new Set(prods.map((p) => p.line))], [prods]);
   const filtered = lineFilter === "todas" ? prods : prods.filter((p) => p.line === lineFilter);
 
-  const rev12 = sumRange(rev, m - 11, m);
-  const direct12 = sumRange(marg.direct, m - 11, m);
-  const var12 = sumRange(marg.variable, m - 11, m);
-  const ind12 = sumRange(marg.indirect, m - 11, m);
+  // Os agregados de P&L saem da janela do filtro. Antes somavam doze meses fixos
+  // enquanto as margens de `headline` já vinham da janela: com o filtro em Mês, a
+  // ponte de rentabilidade mostrava um ano de receita e uma margem de um mês.
+  const rev12 = sumRange(rev, win.from, win.to);
+  const direct12 = sumRange(marg.direct, win.from, win.to);
+  const var12 = sumRange(marg.variable, win.from, win.to);
+  const ind12 = sumRange(marg.indirect, win.from, win.to);
+
+  // Séries de contexto: um ponto só (filtro em Mês) não desenha tendência,
+  // então o histórico mínimo é de doze pontos mesmo com a janela curta.
+  const histFrom = m + 1 - Math.max(12, win.months);
 
   const byLine = useMemo(() => {
     const map = new Map<string, number>();
@@ -71,7 +78,9 @@ export default function ReceitaHub() {
         </div>
       ),
     },
-    { key: "rev", head: "Receita 12m", align: "right", render: (p) => <span className="tnum font-semibold text-ink">{fmtCompact(p.revenue12)}</span> },
+    // `revenue12` guarda o nome do campo, mas o valor já é somado dentro da janela
+    // em `productTable` — só o cabeçalho continuava preso a doze meses.
+    { key: "rev", head: `Receita · ${win.label.toLowerCase()}`, align: "right", render: (p) => <span className="tnum font-semibold text-ink">{fmtCompact(p.revenue12)}</span> },
     { key: "share", head: "% mix", align: "right", render: (p) => <span className="tnum text-ink-2">{fmtPctAbs(p.share)}</span> },
     { key: "growth", head: "Cresc.", align: "right", render: (p) => <Delta value={p.growth} /> },
     { key: "gm", head: "Margem bruta", align: "right", render: (p) => (
@@ -100,12 +109,13 @@ export default function ReceitaHub() {
       subtitle="Receita por unidade, produto e linha; recorrente vs. pontual; orçado vs. realizado; P&L, margens, descontos, cortesias e ponto de equilíbrio por iniciativa."
     >
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-4">
-        <KpiCard label="Receita 12m" value={fmtCompact(rev12)} delta={kpi.revenueYtdYoY} deltaLabel="YoY" series={rev.slice(m - 11, m + 1)} color={color} icon={<IconChart />} />
+        <KpiCard label={`Receita · ${win.label.toLowerCase()}`} value={fmtCompact(rev12)} delta={kpi.revenueWindowYoY} deltaLabel="YoY" series={rev.slice(histFrom, m + 1)} color={color} icon={<IconChart />} />
         <KpiCard label="Margem bruta" value={fmtPctAbs(kpi.grossMarginPct)} deltaLabel={`CPV ${fmtPctAbs(ue.cpv * 100)}`} color="var(--color-up)" delay={50} icon={<IconTarget />} />
         <KpiCard label="Margem de contribuição" value={fmtPctAbs(kpi.contributionPct)} deltaLabel={fmtCompact(rev12 - direct12 - var12)} color="var(--color-instituto)" delay={100} />
         <KpiCard label="EBITDA" value={fmtPctAbs(kpi.ebitdaPct)} deltaLabel={fmtCompact(rev12 - direct12 - var12 - ind12)} color="var(--color-lime)" delay={150} />
-        <KpiCard label="Receita recorrente" value={fmtPctAbs(kpi.recurringShare)} deltaLabel="do mês" series={rec.slice(m - 11, m + 1)} color="var(--color-invest)" delay={200} icon={<IconLayers />} />
-        <KpiCard label="Desvio vs. orçado" value={fmtPctAbs(kpi.budgetYtdGapPct)} deltaLabel="YTD" color={kpi.budgetYtdGapPct >= 0 ? "var(--color-up)" : "var(--color-down)"} delay={250} icon={<IconBox />} />
+        <KpiCard label="Receita recorrente" value={fmtPctAbs(kpi.recurringShare)} deltaLabel={win.label.toLowerCase()} series={rec.slice(histFrom, m + 1)} color="var(--color-invest)" delay={200} icon={<IconLayers />} />
+        {/* O par do desvio é o orçado da mesma janela; o YTD contradizia o card ao lado. */}
+        <KpiCard label="Desvio vs. orçado" value={fmtPctAbs(kpi.budgetWindowGapPct)} deltaLabel={win.label} color={kpi.budgetWindowGapPct >= 0 ? "var(--color-up)" : "var(--color-down)"} delay={250} icon={<IconBox />} />
       </div>
 
       {/* recorrente vs pontual + orcado */}
@@ -127,9 +137,11 @@ export default function ReceitaHub() {
             showBars={false}
           />
           <div className="mt-4 pt-4 border-t border-line grid grid-cols-3 gap-4">
-            <Stat label="Recorrente 12m" value={fmtCompact(sumRange(rec, m - 11, m))} color="var(--color-up)" />
-            <Stat label="Pontual 12m" value={fmtCompact(sumRange(one, m - 11, m))} color="var(--color-lime)" />
-            <Stat label="Índice de previsibilidade" value={fmtPctAbs((sumRange(rec, m - 11, m) / rev12) * 100)} hint="quanto maior, melhor" />
+            {/* A área desenha 24 meses de propósito, mas os totais abaixo são leitura
+                do período escolhido — e o índice divide por uma receita de janela. */}
+            <Stat label={`Recorrente · ${win.label.toLowerCase()}`} value={fmtCompact(sumRange(rec, win.from, win.to))} color="var(--color-up)" />
+            <Stat label={`Pontual · ${win.label.toLowerCase()}`} value={fmtCompact(sumRange(one, win.from, win.to))} color="var(--color-lime)" />
+            <Stat label="Índice de previsibilidade" value={fmtPctAbs((sumRange(rec, win.from, win.to) / (rev12 || 1)) * 100)} hint="quanto maior, melhor" />
           </div>
         </Surface>
 
@@ -138,19 +150,21 @@ export default function ReceitaHub() {
           <PanelHeader
             eyebrow="Orçado vs. realizado"
             title="Desvio mensal"
-            right={<Badge tone={kpi.budgetYtdGapPct >= 0 ? "up" : "down"} size="xs">{fmtPctAbs(kpi.budgetYtdGapPct)} YTD</Badge>}
+            right={<Badge tone={kpi.budgetWindowGapPct >= 0 ? "up" : "down"} size="xs">{fmtPctAbs(kpi.budgetWindowGapPct)} {win.label}</Badge>}
           />
           <AreaTrend
-            labels={d.months.slice(m - 11, m + 1)}
+            labels={d.months.slice(histFrom, m + 1)}
             series={[
-              { label: "Realizado", data: rev.slice(m - 11, m + 1), color },
-              { label: "Orçado", data: bud.slice(m - 11, m + 1), color: "var(--color-ink-3)", dashed: true, fill: false },
+              { label: "Realizado", data: rev.slice(histFrom, m + 1), color },
+              { label: "Orçado", data: bud.slice(histFrom, m + 1), color: "var(--color-ink-3)", dashed: true, fill: false },
             ]}
             height={250}
           />
+          {/* O detalhe mês a mês fica dentro da janela: quatro linhas quando cabem,
+              uma só quando o filtro é o mês fechado — nunca meses fora do período. */}
           <div className="mt-4 pt-4 border-t border-line space-y-2">
-            {d.months.slice(m - 3, m + 1).map((lbl, i) => {
-              const idx = m - 3 + i;
+            {d.months.slice(Math.max(win.from, win.to - 3), win.to + 1).map((lbl, i) => {
+              const idx = Math.max(win.from, win.to - 3) + i;
               const gap = ((rev[idx] - bud[idx]) / (bud[idx] || 1)) * 100;
               return (
                 <div key={lbl} className="flex items-center gap-3">
@@ -168,7 +182,7 @@ export default function ReceitaHub() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-4">
         <Surface
           data-help="Do faturamento ao resultado|A cascata que mostra onde o dinheiro se perde entre a receita bruta e o que sobra: custo direto, comissão, desconto concedido, cortesia e rateio. Cada degrau é uma alavanca diferente." delay={160} className="xl:col-span-7 p-6">
-          <PanelHeader eyebrow="Do faturamento ao resultado · 12 meses" title="Ponte de rentabilidade" right={<Dots />} />
+          <PanelHeader eyebrow={`Do faturamento ao resultado · ${win.label.toLowerCase()}`} title="Ponte de rentabilidade" right={<Dots />} />
           <Waterfall
             items={[
               { label: "Receita bruta", value: rev12, type: "base" },
@@ -191,7 +205,7 @@ export default function ReceitaHub() {
           data-help="Mix de receita|A composição do faturamento por linha de produto. Concentração em uma linha é o mesmo risco que concentração em um cliente, só que menos visível." delay={200} className="xl:col-span-5 p-6">
           <PanelHeader eyebrow="Mix de receita" title="Participação por linha" right={<Dots />} />
           <div className="flex items-center gap-6 flex-wrap justify-center">
-            <Donut items={byLine} size={186} center={{ top: fmtCompact(rev12), bottom: "12 meses" }} />
+            <Donut items={byLine} size={186} center={{ top: fmtCompact(rev12), bottom: win.label }} />
             <div className="flex-1 min-w-[168px] space-y-2.5">
               {byLine.map((l) => (
                 <div key={l.label} className="flex items-center justify-between gap-3">
@@ -219,7 +233,7 @@ export default function ReceitaHub() {
           />
           <Quadrant
             points={prods.map((p) => ({ x: p.revenue12, y: p.grossMarginPct, r: p.share, label: `${p.name} · ${p.clients} clientes`, color: QUAD_TONE[p.quadrant] }))}
-            xLabel="RECEITA 12 MESES"
+            xLabel={`RECEITA · ${win.label.toUpperCase()}`}
             yLabel="MARGEM BRUTA"
             height={318}
           />
@@ -327,8 +341,8 @@ export default function ReceitaHub() {
       />
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-4">
         <Surface
-          data-help="Série de doze meses|A trajetória recente da receita. Serve de pano de fundo para o período escolhido — número isolado não diz se é bom, só a inclinação diz." delay={60} className="xl:col-span-5 p-6">
-          <PanelHeader eyebrow="Últimos 12 meses" title="Funil de geração" right={<Dots />} />
+          data-help="Funil do período|Quantos leads viraram negócio dentro da janela escolhida. Cada degrau perdido tem dono e causa diferente — e o estreitamento aparece antes da receita cair." delay={60} className="xl:col-span-5 p-6">
+          <PanelHeader eyebrow={win.label} title="Funil de geração" right={<Dots />} />
           <Funnel steps={mk.funnel} color={color} />
           <div className="mt-5 pt-5 border-t border-line grid grid-cols-3 gap-4">
             <Stat label="Investimento" value={fmtCompact(mk.totalCost)} />

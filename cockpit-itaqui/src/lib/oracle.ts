@@ -1,7 +1,7 @@
 import {
-  arStats, churnStats, clientTable, concentration, headline, inScope, marketingStats,
+  arStats, churnStats, clientTable, concentration, defaultWin, headline, inScope, marketingStats,
   monthlyBudget, monthlyMargin, monthlyRevenue, productTable, renewalStats, sumRange,
-  unitBreakdown, unitEconomics, type Scope, scopeLabel,
+  unitBreakdown, unitEconomics, type Scope, scopeLabel, type Win,
 } from "./analytics";
 import { PRODUCT_MAP, UNIT_MAP, UNITS } from "./data";
 import { holtWinters, linearTrend, scenarioBand } from "./forecast";
@@ -178,8 +178,11 @@ export function generateInsights(d: Dataset, scope: Scope): Insight[] {
     });
   }
 
-  /* --- NRR --- */
-  out.push({
+  /* --- NRR ---
+     Sem safra vencida na janela não há NRR, e um achado sobre um número que não
+     existe é pior que achado nenhum: ele entra na lista priorizada por impacto
+     e disputa a atenção do CEO com diagnósticos reais. */
+  if (rr.nrr != null) out.push({
     id: id(), severity: rr.nrr >= 100 ? "positivo" : rr.nrr >= 92 ? "atencao" : "critico",
     domain: "Renovação",
     title: `Net Revenue Retention em ${fmtPctAbs(rr.nrr)}`,
@@ -434,18 +437,34 @@ export interface OracleAnswer {
   source: "motor-local" | "motor-local+narrativa";
 }
 
-export function answerLocally(d: Dataset, scope: Scope, question: string): OracleAnswer {
+/**
+ * A resposta escrita e falada do cockpit.
+ *
+ * `win` é a janela em vigor na tela. Ela era omitida aqui, e a omissão não era
+ * inofensiva: toda função de analytics cai em `defaultWin` (doze meses) quando
+ * não recebe janela, então o Oráculo respondia sempre sobre doze meses enquanto
+ * o CEO olhava um trimestre — e, no caso da receita, nem isso: falava de mês e
+ * de acumulado do ano, uma terceira janela que não era nenhuma das duas.
+ *
+ * Três recortes simultâneos na mesma tela é o pior defeito possível aqui,
+ * porque cada número está certo em algum lugar e nenhum bate com o vizinho.
+ */
+export function answerLocally(d: Dataset, scope: Scope, question: string, win?: Win): OracleAnswer {
   const intent = detectIntent(question);
-  const kpi = headline(d, scope);
-  const con = concentration(d, scope);
-  const ch = churnStats(d, scope);
-  const rr = renewalStats(d, scope);
-  const ar = arStats(d, scope);
-  const ue = unitEconomics(d, scope);
-  const mk = marketingStats(d, scope);
-  const prods = productTable(d, scope);
+  const w = win ?? defaultWin(d);
+  const kpi = headline(d, scope, w);
+  const con = concentration(d, scope, w);
+  const ch = churnStats(d, scope, w);
+  const rr = renewalStats(d, scope, w);
+  const ar = arStats(d, scope, w);
+  const ue = unitEconomics(d, scope, w);
+  const mk = marketingStats(d, scope, w);
+  const prods = productTable(d, scope, w);
   const look = revenueOutlook(d, scope);
   const label = scopeLabel(scope);
+  /* O nome da janela em minúscula, para caber no meio de uma frase falada:
+     "no trimestre", e não "no Trimestre". */
+  const janela = w.label.toLowerCase();
 
   const base = (
     headline_: string,
@@ -458,17 +477,34 @@ export function answerLocally(d: Dataset, scope: Scope, question: string): Oracl
   switch (intent) {
     case "receita":
     case "forecast":
+      /* A janela vem primeiro, e por escrito.
+         Antes esta resposta abria com mês e acumulado do ano — dois recortes
+         fixos que ignoravam o filtro da tela. Quem perguntava "qual a receita?"
+         com o filtro em doze meses ouvia o número de um mês. Agora o número é
+         o da janela em vigor, e a frase diz qual é: sem o rótulo, um valor
+         maior ou menor que o esperado parece erro de cálculo. */
       return base(
-        `${label}: ${fmtCompact(kpi.revenueMonth)} no mês, ${fmtCompact(kpi.revenueYtd)} no acumulado`,
+        `${label}, ${janela}: ${fmtCompact(kpi.revenueWindow)}`,
         [
-          `A receita do último mês fechado cresceu ${fmtPctAbs(kpi.revenueMoM)} contra o mês anterior e ${fmtPctAbs(kpi.revenueYoY)} contra o mesmo mês do ano passado.`,
-          `O acumulado do ano está ${fmtPctAbs(kpi.revenueYtdYoY)} acima do mesmo período anterior e ${fmtPctAbs(kpi.budgetYtdGapPct)} em relação ao orçado.`,
+          `Nos ${janela}, a receita somou ${fmtCompact(kpi.revenueWindow)} — ${fmtPctAbs(kpi.revenueWindowChange)} contra o período anterior e ${fmtPctAbs(kpi.revenueWindowYoY)} contra o mesmo período do ano passado.`,
+          `Contra o orçado da janela, está ${fmtPctAbs(kpi.budgetWindowGapPct)}.`,
+          /* Com o filtro em Mês, a janela JÁ é o mês fechado: repetir o mesmo
+             valor numa frase que diz "isolado" faria o Adit parecer confuso. */
+          w.period === "mes"
+            ? `O acumulado do ano está em ${fmtCompact(kpi.revenueYtd)}.`
+            : `O último mês fechado isolado foi ${fmtCompact(kpi.revenueMonth)}, ${fmtPctAbs(kpi.revenueMoM)} contra o mês anterior; o acumulado do ano está em ${fmtCompact(kpi.revenueYtd)}.`,
           `A projeção sazonal aponta ${fmtCompact(look.forecast[0])} para ${look.labels[0]}, com banda entre ${fmtCompact(look.lower[0])} e ${fmtCompact(look.upper[0])}.`,
-          `Receita recorrente representa ${fmtPctAbs(kpi.recurringShare)} do mês — quanto maior, maior a previsibilidade de caixa.`,
+          `Receita recorrente representa ${fmtPctAbs(kpi.recurringShare)} da janela — quanto maior, maior a previsibilidade de caixa.`,
         ],
         [
-          { label: "Mês", value: fmtCompact(kpi.revenueMonth), hint: fmtPctAbs(kpi.revenueMoM) + " MoM" },
-          { label: "YTD", value: fmtCompact(kpi.revenueYtd), hint: fmtPctAbs(kpi.revenueYtdYoY) + " YoY" },
+          { label: w.label, value: fmtCompact(kpi.revenueWindow), hint: fmtPctAbs(kpi.revenueWindowChange) + " vs. anterior" },
+          /* Mesmo motivo do parágrafo acima: dois cards com o rótulo "Mês
+             fechado" e o mesmo número, lado a lado, parecem defeito de render.
+             Quando a janela é o mês, o segundo card mostra o acumulado do ano,
+             que é a comparação que sobra. */
+          w.period === "mes"
+            ? { label: "Ano (YTD)", value: fmtCompact(kpi.revenueYtd), hint: fmtPctAbs(kpi.revenueYtdYoY) + " YoY" }
+            : { label: "Mês fechado", value: fmtCompact(kpi.revenueMonth), hint: fmtPctAbs(kpi.revenueMoM) + " MoM" },
           { label: "Projeção do ano", value: fmtCompact(look.yearProjection), hint: `conf. ${Math.round(look.confidence)}%` },
           { label: "Recorrência", value: fmtPctAbs(kpi.recurringShare) },
         ],
@@ -486,7 +522,7 @@ export function answerLocally(d: Dataset, scope: Scope, question: string): Oracl
         `${label}: margem bruta de ${fmtPctAbs(kpi.grossMarginPct)} e EBITDA de ${fmtPctAbs(kpi.ebitdaPct)}`,
         [
           `A margem de contribuição está em ${fmtPctAbs(kpi.contributionPct)} — é o que sobra para cobrir custos fixos e gerar resultado.`,
-          `O CPV representa ${fmtPctAbs(ue.cpv * 100)} da receita dos últimos 12 meses.`,
+          `O CPV representa ${fmtPctAbs(ue.cpv * 100)} da receita — ${janela}.`,
           worst ? `O produto com menor margem é ${worst.name}, a ${fmtPctAbs(worst.grossMarginPct)}, com desconto médio de ${fmtPctAbs(worst.discountPct)}.` : "",
           `LTV/CAC de ${ue.ltvCac.toFixed(1)}x com payback de ${ue.payback.toFixed(1)} meses.`,
         ].filter(Boolean),
@@ -523,7 +559,12 @@ export function answerLocally(d: Dataset, scope: Scope, question: string): Oracl
 
     case "churn":
       return base(
-        `${label}: churn de ${fmtPctAbs(ch.rate12m)} e ${fmtCompact(ch.revenue12m)} de receita perdida em 12 meses`,
+        /* Os dois números têm janelas diferentes e a frase precisa dizer isso:
+           `rate12m` é anualizado por construção, `revenue12m` é a soma crua
+           dentro da janela apesar do nome. Dizer "em 12 meses" sobre o segundo
+           faz a perda de um mês sair rotulada como a de um ano — na tela e na
+           voz, que lê este headline em primeiro lugar. */
+        `${label}: churn anualizado de ${fmtPctAbs(ch.rate12m)} e ${fmtCompact(ch.revenue12m)} de receita perdida — ${janela}`,
         [
           ch.byReason[0] ? `O principal motivo é "${ch.byReason[0].label}", responsável por ${fmtCompact(ch.byReason[0].value)}.` : "",
           ch.bySegment[0] ? `O segmento mais afetado é ${ch.bySegment[0].label}, com ${fmtCompact(ch.bySegment[0].value)} de perda.` : "",
@@ -531,7 +572,7 @@ export function answerLocally(d: Dataset, scope: Scope, question: string): Oracl
         ].filter(Boolean),
         [
           { label: "Churn 12m", value: fmtPctAbs(ch.rate12m) },
-          { label: "Receita perdida", value: fmtCompact(ch.revenue12m) },
+          { label: `Receita perdida · ${janela}`, value: fmtCompact(ch.revenue12m) },
           { label: "NRR", value: fmtPctAbs(rr.nrr) },
         ],
         "Crie gatilhos de retenção 120 dias antes do vencimento para as contas com baixo uso de benefícios.",
@@ -543,7 +584,16 @@ export function answerLocally(d: Dataset, scope: Scope, question: string): Oracl
       return base(
         `${label}: ${fmtCompact(rr.eligibleRevenue)} elegíveis e ${fmtCompact(rr.atRisk)} em risco`,
         [
-          `Taxa de renovação por receita de ${fmtPctAbs(rr.rateRevenue)} e por contrato de ${fmtPctAbs(rr.rateContracts)}.`,
+          /* Um traço lido em voz alta não é frase: "taxa de renovação de — e por
+             contrato de —" soa como defeito. Quando a janela não teve nenhum
+             vencimento, o Adit diz isso com todas as letras e sugere o recorte
+             maior, em vez de recitar a lacuna. */
+          rr.rateRevenue == null
+            /* Entre parênteses porque `janela` não traz preposição: os rótulos
+               pedem "no" mês, "no" trimestre e "nos" últimos 12 meses, e nenhuma
+               forma única encaixa nos quatro. */
+            ? `Nenhum contrato venceu no recorte atual (${janela}), então não há taxa de renovação a medir — amplie o período para ver a taxa histórica.`
+            : `Taxa de renovação por receita de ${fmtPctAbs(rr.rateRevenue)} e por contrato de ${fmtPctAbs(rr.rateContracts)}.`,
           `Forecast ponderado pela probabilidade: ${fmtCompact(rr.forecast)}.`,
           `Ciclo médio de ${Math.round(rr.avgCycleDays)} dias com antecedência média de ${Math.round(rr.avgLeadDays)} dias — renovações tardias elevam o risco.`,
           `Expansão de ${fmtCompact(rr.expansion)} contra contração de ${fmtCompact(rr.contraction)}.`,
@@ -583,7 +633,9 @@ export function answerLocally(d: Dataset, scope: Scope, question: string): Oracl
       return base(
         `${label}: ${fmtCompact(mk.totalGenerated)} gerados e ${fmtCompact(mk.totalInfluenced)} influenciados`,
         [
-          `O investimento de ${fmtCompact(mk.totalCost)} em 12 meses gerou ${fmtCompact(mk.totalGenerated)} em novos negócios.`,
+          /* `marketingStats` filtra os fatos por janela, então "em 12 meses" era
+             falso e ainda contradizia a frase seguinte, que já dizia "do período". */
+          `O investimento de ${fmtCompact(mk.totalCost)} — ${janela} — gerou ${fmtCompact(mk.totalGenerated)} em novos negócios.`,
           `A receita influenciada equivale a ${fmtPctAbs(mk.influencedShare)} da receita total do período.`,
           mk.channels[0] ? `Melhor canal por receita gerada: ${mk.channels[0].channel} (ROI ${fmtPctAbs(mk.channels[0].roi)}, CAC ${fmtCompact(mk.channels[0].cac)}).` : "",
         ].filter(Boolean),
@@ -639,13 +691,20 @@ export function answerLocally(d: Dataset, scope: Scope, question: string): Oracl
 }
 
 /** Contexto numerico compacto entregue a camada de narrativa (nunca dados sensiveis). */
-export function buildContext(d: Dataset, scope: Scope) {
-  const kpi = headline(d, scope);
+export function buildContext(d: Dataset, scope: Scope, win?: Win) {
+  const w = win ?? defaultWin(d);
+  const kpi = headline(d, scope, w);
   const look = revenueOutlook(d, scope);
   const ins = generateInsights(d, scope).slice(0, 6);
   return {
     escopo: scopeLabel(scope),
     referencia: d.asOf,
+    /* A janela vai junto e vem primeiro. Sem ela a camada de narrativa recebia
+       números sem saber de que recorte eram, e escrevia "no período" sobre
+       qualquer coisa — inclusive contradizendo o filtro visível na tela. */
+    janela: w.label,
+    receita_janela: Math.round(kpi.revenueWindow),
+    var_janela_pct: Number(kpi.revenueWindowChange.toFixed(1)),
     receita_mes: Math.round(kpi.revenueMonth),
     receita_ytd: Math.round(kpi.revenueYtd),
     var_yoy_pct: Number(kpi.revenueYtdYoY.toFixed(1)),
@@ -653,7 +712,9 @@ export function buildContext(d: Dataset, scope: Scope) {
     margem_bruta_pct: Number(kpi.grossMarginPct.toFixed(1)),
     ebitda_pct: Number(kpi.ebitdaPct.toFixed(1)),
     churn_12m_pct: Number(kpi.churnRate12m.toFixed(1)),
-    nrr_pct: Number(kpi.nrr.toFixed(1)),
+    /* `null` viaja como null no JSON do contexto: a camada de narrativa precisa
+       saber que não houve medição, senão escreve sobre um zero que inventamos. */
+    nrr_pct: kpi.nrr == null ? null : Number(kpi.nrr.toFixed(1)),
     receita_em_risco: Math.round(kpi.revenueAtRisk),
     vencido: Math.round(kpi.arOverdue),
     dso_dias: Math.round(kpi.dso),

@@ -63,39 +63,20 @@ export function sanitizeQuestion(input: unknown): SanitizeResult {
 }
 
 /**
- * Remove qualquer vestigio de identidade de provedor ou modelo da saida.
- *
- * Estes sao os unicos lugares do sistema onde tais nomes podem aparecer, e
- * aparecem justamente para serem apagados: e uma lista de bloqueio. Remover um
- * nome daqui teria o efeito contrario ao pretendido — passaria a deixa-lo sair.
- *
- * Tudo que casa vira MODEL_NAME. Para o usuario existe um modelo so.
+ * Identidade e vazamento de infraestrutura vivem em `guard.ts` — a camada de
+ * saída, última linha antes de qualquer texto chegar no usuário.
  */
-const IDENTITY_PATTERNS: RegExp[] = [
-  /\b(gpt[- ]?[0-9o.]*|chatgpt|openai)\b/gi,
-  /\b(claude|anthropic|sonnet|opus|haiku)\b/gi,
-  /\b(gemini|google\s+ai|bard|palm)\b/gi,
-  /\b(grok|xai|x\.ai)\b/gi,
-  /\b(deepseek|qwen|llama|mistral|mixtral|command[- ]r)\b/gi,
-  /\b(large\s+language\s+model|modelo\s+de\s+linguagem|LLM)\b/gi,
-];
-
-/**
- * O único nome que o sistema pode dizer sobre si.
- *
- * O Adit é o Oráculo do cockpit — as iniciais de Adelson, fundador, com o IT do
- * IT Forum, a revista que deu origem ao grupo. Por baixo dele há fornecedores
- * de infraestrutura que mudam com o tempo; nenhum deles é assunto do usuário, e
- * citar um seria prometer uma dependência que amanhã não existe mais.
- */
-export const MODEL_NAME = "Strategy.Ar5.28v";
-export const ORACLE_NAME = "Adit";
-
-export function scrubIdentity(text: string): string {
-  let out = text;
-  for (const re of IDENTITY_PATTERNS) out = out.replace(re, MODEL_NAME);
-  return out.replace(/\s{2,}/g, " ").trim();
-}
+export {
+  MODEL_NAME,
+  ORACLE_NAME,
+  PUBLIC_ERROR,
+  guardError,
+  guardPayload,
+  guardText,
+  looksLikeInfraLeak,
+  looksLikeVendorLeak,
+  scrubIdentity,
+} from "./guard";
 
 export const ALLOWED_INTENTS = [
   "receita", "rentabilidade", "margem", "custo", "clientes", "concentracao",

@@ -8,9 +8,20 @@ const csp = [
   isProd ? "script-src 'self' 'unsafe-inline'" : "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
-  "media-src 'self'",
+  // o áudio do Adit chega por stream WebRTC, não por arquivo servido daqui
+  "media-src 'self' blob: mediastream:",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  /**
+   * A conversa por voz abre um canal direto entre o navegador e o serviço de
+   * voz — é assim que o áudio trafega sem passar pelo servidor, e é o que dá a
+   * latência de conversa. Sem estas duas origens, a política bloqueia a troca
+   * de SDP e o navegador relata apenas "falha de rede", sem dizer que foi ele
+   * mesmo quem barrou.
+   *
+   * A abertura é nominal e mínima: só a API de voz, e nada mais. Todo o resto
+   * do cockpit continua preso a 'self'.
+   */
+  "connect-src 'self' https://api.openai.com wss://api.openai.com",
   "object-src 'none'",
   "frame-src 'none'",
   "frame-ancestors 'none'",
@@ -28,7 +39,18 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+    /**
+     * `microphone=(self)` libera o microfone para a própria origem — e só.
+     *
+     * Estava como `microphone=()`, que é a negação total: nenhuma origem pode
+     * usar, nem a própria página. O navegador então recusa `getUserMedia` antes
+     * de qualquer prompt, e o erro devolvido é NotAllowedError — indistinguível
+     * de uma negação do usuário. Foi o que me fez procurar em Ajustes do Sistema
+     * uma causa que estava aqui.
+     *
+     * Câmera, localização e o resto continuam negados: o cockpit não usa nenhum.
+     */
+    value: "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()",
   },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },

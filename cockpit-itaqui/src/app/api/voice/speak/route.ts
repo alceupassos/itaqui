@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { scrubIdentity } from "@/lib/security";
+import { guardPayload, guardText } from "@/lib/guard";
+import {
+  registrarFalha, registrarOk, registrarQuebra, registrarSemChave, type Motivo,
+} from "@/lib/telemetria";
 
 /**
  * A voz do Adit.
@@ -21,55 +24,100 @@ export const dynamic = "force-dynamic";
 
 const MAX_CHARS = 2400;
 
+/**
+ * `motivo` é a única coisa que distingue as falhas para quem chama.
+ *
+ * A mensagem continua sendo a mesma para todas — o usuário não pode saber que a
+ * conta zerou. Mas o cliente precisa: sem crédito, insistir a cada pergunta é
+ * gastar um round-trip para receber o mesmo 503. Enum fechado, atrás do cookie
+ * de sessão, no corpo e não no status: um 402 no status viajaria para o log do
+ * nginx e para qualquer ferramenta no caminho, que é o vazamento que o
+ * `guard.ts` existe para impedir.
+ */
+function fail(erro: string, status: number, motivo?: Motivo) {
+  return NextResponse.json(guardPayload({ erro, ...(motivo ? { motivo } : {}) }), { status });
+}
+
 export async function POST(req: Request) {
   const key = process.env.OPENAI_API_KEY;
   if (!key) {
-    return NextResponse.json({ erro: "Voz não configurada no servidor." }, { status: 503 });
+    return fail("Voz não configurada no servidor.", 503, registrarSemChave("tts"));
   }
 
   let body: unknown;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ erro: "Requisição inválida." }, { status: 400 });
+    return fail("Requisição inválida.", 400);
   }
 
   const { texto } = (body ?? {}) as { texto?: unknown };
   if (typeof texto !== "string" || !texto.trim()) {
-    return NextResponse.json({ erro: "Texto ausente." }, { status: 400 });
+    return fail("Texto ausente.", 400);
   }
 
   // O mesmo filtro de identidade da resposta escrita: o que a voz fala nunca
-  // pode nomear fornecedor, modelo ou infraestrutura.
-  const clean = scrubIdentity(texto).slice(0, MAX_CHARS);
+  // pode nomear fornecedor, modelo ou infraestrutura. Cota some por inteiro.
+  const clean = guardText(texto, "").slice(0, MAX_CHARS);
+  if (!clean) {
+    return fail("Não foi possível gerar o áudio.", 502);
+  }
 
+  const inicio = performance.now();
   try {
     const res = await fetch("https://api.openai.com/v1/audio/speech", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: "gpt-4o-mini-tts",
-        // onyx é a voz masculina mais grave do catálogo — a que menos soa jovem
-        voice: "onyx",
+        /* Cedar, e não onyx.
+           onyx é do catálogo antigo e entrega leitura de locutor: entoação
+           regular, cada frase igual à anterior. Cedar e Marin são as vozes que
+           a própria OpenAI recomenda para qualidade de fala, e a diferença
+           audível é justamente a irregularidade — respiração, hesitação,
+           ênfase que muda conforme a frase. É isso que separa conversa de
+           narração. Entre as duas, Cedar é a masculina. */
+        voice: "cedar",
         input: clean,
+        /* A instrução descreve uma pessoa e uma situação, não parâmetros.
+           "Ritmo pausado, tom baixo" produz locutor lento; descrever quem fala
+           e para quem produz fala. O modelo responde muito melhor a papel do
+           que a ajuste. */
         instructions:
-          "Fale em português do Brasil, com sotaque neutro. Voz masculina madura, " +
-          "de executivo sênior. Ritmo pausado e tom baixo, seguro, sem entusiasmo " +
-          "comercial. Faça pausas curtas depois de números e valores. Trate " +
-          "notícia ruim com sobriedade, nunca com dramaticidade.",
+          "Você é um analista financeiro sênior brasileiro conversando com o CEO " +
+          "na sala dele, olho no olho. Português do Brasil, sotaque neutro, voz " +
+          "masculina de uns cinquenta anos. Fale como quem conversa, não como quem " +
+          "lê: varie a entoação entre as frases, respire naturalmente, desacelere " +
+          "um pouco ao dizer números e valores porque são o que importa. " +
+          "Tom sóbrio e seguro, sem entusiasmo de vendedor. Notícia ruim se diz " +
+          "com calma, sem drama e sem suavizar.",
         response_format: "mp3",
-        speed: 0.96,
+        /* Sem `speed`. Forçar velocidade estica ou comprime o áudio depois de
+           pronto e é o que mais devolve som robótico — o ritmo tem que vir da
+           interpretação, não de pós-processamento. */
       }),
     });
 
-    if (!res.ok) throw new Error("upstream");
+    /* O corpo do erro é lido, não descartado.
+       Ele era jogado fora aqui — e foi por isso que "a conta ficou sem crédito"
+       chegou ao usuário como "o Adit ficou mudo", sem nada em lugar nenhum
+       explicando a diferença. A leitura acontece só neste ramo, e o que sai
+       dela é um código curto: a prosa do fornecedor não é registrada. */
+    if (!res.ok) {
+      const corpo = await res.text().catch(() => "");
+      const motivo = registrarFalha("tts", { status: res.status, corpo, ms: performance.now() - inicio });
+      return fail("Não foi possível gerar o áudio.", 503, motivo);
+    }
 
-    return new NextResponse(await res.arrayBuffer(), {
+    const audio = await res.arrayBuffer();
+    registrarOk("tts", performance.now() - inicio);
+    return new NextResponse(audio, {
       headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" },
     });
   } catch {
     // A voz é conforto, não função: falhar aqui nunca pode derrubar a resposta
     // escrita, que já está na tela.
-    return NextResponse.json({ erro: "Não foi possível gerar o áudio." }, { status: 502 });
+    const motivo = registrarQuebra("tts", "rede", performance.now() - inicio);
+    return fail("Não foi possível gerar o áudio.", 502, motivo);
   }
 }

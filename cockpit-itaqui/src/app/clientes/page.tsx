@@ -23,7 +23,6 @@ import { alpha } from "@/lib/theme";
 
 export default function ClientesHub() {
   const { scope, dataset: d, win } = useScope();
-  const m = d.currentMonth;
   const color = scopeColor(scope);
   const [seg, setSeg] = useState<string>("todos");
 
@@ -33,11 +32,15 @@ export default function ClientesHub() {
   const ue = useMemo(() => unitEconomics(d, scope, win), [d, scope, win]);
   const insights = useMemo(() => generateInsights(d, scope).filter((i) => ["Concentração", "Cross-sell", "Rentabilidade"].includes(i.domain)), [d, scope]);
 
+  // A base de ARPA por unidade alimenta o potencial de cross-sell, então precisa
+  // sair da janela filtrada — antes somava doze meses fixos e o potencial ficava
+  // idêntico com o filtro em Mês. Anualizamos como unitEconomics faz: ARPA é
+  // medida anual por conta, e sem isso o mesmo rótulo teria duas escalas na tela.
   const arpaByUnit = useMemo(() => Object.fromEntries(UNITS.map((u) => {
     const rev = monthlyRevenue(d, u.id);
     const base = d.clients.filter((c) => c.units.includes(u.id)).length || 1;
-    return [u.id, sumRange(rev, m - 11, m) / base];
-  })) as Record<UnitId, number>, [d, m]);
+    return [u.id, (sumRange(rev, win.from, win.to) * (12 / Math.max(1, win.months))) / base];
+  })) as Record<UnitId, number>, [d, win]);
 
   const crossOpps = useMemo(() =>
     rows
@@ -48,12 +51,17 @@ export default function ClientesHub() {
       .slice(0, 14),
     [rows, arpaByUnit]);
 
-  const upsellOpps = useMemo(() =>
-    rows
-      .filter((r) => r.marginPct > 40 && r.revenue12 < ue.arpa * 1.2 && r.renewalProb > 55)
-      .sort((a, b) => b.renewalProb * (ue.arpa - a.revenue12) - a.renewalProb * (ue.arpa - b.revenue12))
-      .slice(0, 8),
-    [rows, ue.arpa]);
+  // A receita da conta vem da janela, o ARPA de unitEconomics já vem anualizado.
+  // Comparar as duas cruas só empata em "Últimos 12m"; em Mês toda conta parecia
+  // ter onze meses de espaço para subir ticket. Anualizamos a conta antes do corte.
+  const upsellOpps = useMemo(() => {
+    const ann = 12 / Math.max(1, win.months);
+    return rows
+      .map((r) => ({ row: r, revAnn: r.revenue12 * ann }))
+      .filter((x) => x.row.marginPct > 40 && x.revAnn < ue.arpa * 1.2 && x.row.renewalProb > 55)
+      .sort((a, b) => b.row.renewalProb * (ue.arpa - b.revAnn) - a.row.renewalProb * (ue.arpa - a.revAnn))
+      .slice(0, 8);
+  }, [rows, ue.arpa, win.months]);
 
   const segments = ["todos", "Enterprise", "Corporate", "Mid-Market", "Startup", "Governo"];
   const filtered = seg === "todos" ? rows : rows.filter((r) => r.client.segment === seg);
@@ -286,10 +294,10 @@ export default function ClientesHub() {
 
         <Surface
           data-help="Espaço para ticket|Contas com relacionamento saudável e ticket abaixo do padrão do seu segmento. É onde um aumento de preço encontra menos resistência." delay={100} className="xl:col-span-5 p-6">
-          <PanelHeader eyebrow="Espaço para aumento de ticket" title="Upsell na mesma unidade" right={<Dots />} />
+          <PanelHeader eyebrow={`Espaço para aumento de ticket · receita anualizada sobre ${win.label.toLowerCase()}`} title="Upsell na mesma unidade" right={<Dots />} />
           <div className="space-y-2 max-h-[420px] overflow-auto -mx-1 px-1">
-            {upsellOpps.map((r, i) => {
-              const gap = Math.max(0, ue.arpa - r.revenue12);
+            {upsellOpps.map(({ row: r, revAnn }, i) => {
+              const gap = Math.max(0, ue.arpa - revAnn);
               return (
                 <div key={r.client.id} className="inset-well px-4 py-3">
                   <div className="flex items-center justify-between gap-3 mb-2">
@@ -297,9 +305,9 @@ export default function ClientesHub() {
                     <span className="text-[12px] font-semibold tnum text-moss">{fmtCompact(gap)}</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="flex-1"><Meter value={(r.revenue12 / (ue.arpa || 1)) * 100} color="var(--color-up)" height={4} delay={i * 60} /></div>
+                    <div className="flex-1"><Meter value={(revAnn / (ue.arpa || 1)) * 100} color="var(--color-up)" height={4} delay={i * 60} /></div>
                     <span className="text-[9.5px] uppercase tracking-[0.12em] text-ink-4 shrink-0">
-                      {fmtCompact(r.revenue12)} de {fmtCompact(ue.arpa)}
+                      {fmtCompact(revAnn)} de {fmtCompact(ue.arpa)}
                     </span>
                   </div>
                   <div className="mt-2 flex items-center justify-between text-[9.5px] uppercase tracking-[0.12em] text-ink-4">

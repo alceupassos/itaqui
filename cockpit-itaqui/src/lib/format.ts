@@ -29,8 +29,18 @@ export function fmtCompactPlain(v: number): string {
 export const fmtPct = (v: number, digits = 1) =>
   `${v > 0 ? "+" : ""}${v.toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
 
-export const fmtPctAbs = (v: number, digits = 1) =>
-  `${v.toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
+/**
+ * Percentual, ou um traço quando não há o que medir.
+ *
+ * `null` não é zero. A taxa de renovação de uma janela sem nenhum vencimento
+ * resolvido não é 0% nem 100% — ela não existe, e os dois números têm cara de
+ * medição real. O traço é a única saída honesta, e centralizá-lo aqui evita
+ * espalhar `?? "—"` por trinta pontos de exibição.
+ */
+export const fmtPctAbs = (v: number | null | undefined, digits = 1) =>
+  v == null
+    ? "—"
+    : `${v.toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
 
 export const fmtDays = (v: number) => `${num.format(v)} d`;
 

@@ -1,18 +1,25 @@
-import { arStats, churnStats, concentration, headline, renewalStats, scopeLabel, unitEconomics, type Scope } from "./analytics";
+import { arStats, churnStats, concentration, headline, renewalStats, scopeLabel, unitEconomics, type Scope, type Win } from "./analytics";
 import { revenueOutlook } from "./oracle";
 import { fmtCompact, fmtPctAbs } from "./format";
 import type { Brief } from "@/components/ui/HoverBrief";
 import type { Dataset } from "./types";
 
-/** Briefs contextuais dos KPIs — leitura, previsão do motor e ação necessária. */
-export function ceoBriefs(d: Dataset, scope: Scope): Record<string, Brief> {
-  const k = headline(d, scope);
+/**
+ * Briefs contextuais dos KPIs — leitura, previsão do motor e ação necessária.
+ *
+ * `win` não era recebido, e o efeito aparecia dentro do mesmo cartão: a face
+ * mostrava a margem da janela e o hover explicava a margem de doze meses. Ler
+ * dois valores para o mesmo indicador a um passe de mouse de distância é o tipo
+ * de contradição que faz duvidar de tudo que está na tela.
+ */
+export function ceoBriefs(d: Dataset, scope: Scope, win?: Win): Record<string, Brief> {
+  const k = headline(d, scope, win);
   const look = revenueOutlook(d, scope, 6);
-  const rr = renewalStats(d, scope);
-  const ch = churnStats(d, scope);
-  const ar = arStats(d, scope);
-  const con = concentration(d, scope);
-  const ue = unitEconomics(d, scope);
+  const rr = renewalStats(d, scope, win);
+  const ch = churnStats(d, scope, win);
+  const ar = arStats(d, scope, win);
+  const con = concentration(d, scope, win);
+  const ue = unitEconomics(d, scope, win);
   const label = scopeLabel(scope);
 
   return {

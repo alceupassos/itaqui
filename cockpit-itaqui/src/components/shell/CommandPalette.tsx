@@ -45,8 +45,8 @@ export function CommandPalette({ wide = false }: { wide?: boolean } = {}) {
         onClick={() => setOpen(true)}
         className={
           wide
-            ? "chip w-full max-w-[420px] px-4 py-2.5 flex items-center gap-3 text-[12px] text-ink-3 hover:text-lime hover:border-lime/35 transition-colors"
-            : "chip px-3 py-2 flex items-center gap-2.5 text-[11px] text-ink-3 hover:text-lime hover:border-lime/35 transition-colors"
+            ? "chip w-full max-w-[420px] px-4 py-2.5 flex items-center gap-3 text-[12px] text-ink-2 hover:text-lime hover:border-lime/35 transition-colors"
+            : "chip px-3 py-2 flex items-center gap-2.5 text-[11px] text-ink-2 hover:text-lime hover:border-lime/35 transition-colors"
         }
         aria-label="Abrir busca de comandos"
         data-help="Busca de comandos|Atalho ⌘K. Vai direto a qualquer assunto, unidade ou cliente sem passar pelo menu. Escolher um assunto preserva a unidade em foco, e escolher uma unidade preserva o assunto — a busca segue a mesma regra da navegação."

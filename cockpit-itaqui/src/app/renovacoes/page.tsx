@@ -91,7 +91,16 @@ export default function RenovacoesHub() {
     ) },
   ];
 
-  const churnTrend = ch.monthlyRevenue.slice(m - 17, m + 1);
+  /* A evolução do churn é o único lugar da tela onde o histórico vale mais que
+     a janela: um pico isolado só se distingue de uma inclinação constante se
+     houver meses antes dele para comparar, e com o filtro em "Mês" a série
+     viraria um ponto. Mantemos 18 meses de contexto (ou a janela, se algum dia
+     for maior) e marcamos onde o período em vigor começa, para que o gráfico
+     não finja que tudo o que aparece nele está sendo contado nos números. */
+  const trendFrom = Math.max(0, win.to - Math.max(18, win.months) + 1);
+  const churnTrend = ch.monthlyRevenue.slice(trendFrom, win.to + 1);
+  const churnLabels = d.months.slice(trendFrom, win.to + 1);
+  const winMarker = win.from - trendFrom;
 
   return (
     <PageFrame
@@ -103,7 +112,9 @@ export default function RenovacoesHub() {
         <KpiCard label="Taxa de renovação" value={fmtPctAbs(rr.rateRevenue)} deltaLabel={`por contrato ${fmtPctAbs(rr.rateContracts)}`} color="var(--color-up)" delay={50} icon={<IconTarget />} />
         <KpiCard label="Receita em risco" value={fmtCompact(rr.atRisk)} deltaLabel="180 dias" color="var(--color-down)" delay={100} icon={<IconAlert />} />
         <KpiCard label="Forecast ponderado" value={fmtCompact(rr.forecast)} deltaLabel={`acurácia ${fmtPctAbs(rr.forecastAccuracy)}`} color="var(--color-lime)" delay={150} />
-        <KpiCard label="NRR" value={fmtPctAbs(rr.nrr)} deltaLabel={`churn ${fmtPctAbs(ch.rate12m)}`} color={rr.nrr >= 100 ? "var(--color-up)" : "var(--color-warn)"} delay={200} icon={<IconShield />} />
+        {/* Sem safra vencida na janela não há NRR: cor neutra, porque verde diria
+            "saudável" e âmbar diria "atenção" sobre uma medição que não existe. */}
+        <KpiCard label="NRR" value={fmtPctAbs(rr.nrr)} deltaLabel={`churn ${fmtPctAbs(ch.rate12m)}`} color={rr.nrr == null ? "var(--color-ink-4)" : rr.nrr >= 100 ? "var(--color-up)" : "var(--color-warn)"} delay={200} icon={<IconShield />} />
         <KpiCard label="Ciclo de renovação" value={`${Math.round(rr.avgCycleDays)} d`} deltaLabel={`antecedência ${Math.round(rr.avgLeadDays)} d`} color="var(--color-instituto)" delay={250} icon={<IconClock />} />
       </div>
 
@@ -165,8 +176,10 @@ export default function RenovacoesHub() {
           data-help="NRR — expansão contra contração|Receita líquida de retenção: quanto a base existente cresceu ou encolheu sem contar cliente novo. Acima de 100% a carteira se paga sozinha; abaixo, cada mês começa no negativo." delay={160} className="xl:col-span-3 p-6">
           <PanelHeader eyebrow="Composição do NRR" title="Expansão vs. contração" dense />
           <div className="flex justify-center py-2">
-            <Gauge value={Math.max(0, Math.min(100, rr.nrr - 40))} label={fmtPctAbs(rr.nrr)} sub="NRR"
-              color={rr.nrr >= 100 ? "var(--color-up)" : "var(--color-warn)"} size={148} />
+            {/* Ponteiro no zero e rótulo em traço quando não há o que medir —
+                um gauge parado em posição arbitrária sugeriria leitura. */}
+            <Gauge value={rr.nrr == null ? 0 : Math.max(0, Math.min(100, rr.nrr - 40))} label={fmtPctAbs(rr.nrr)} sub="NRR"
+              color={rr.nrr == null ? "var(--color-ink-4)" : rr.nrr >= 100 ? "var(--color-up)" : "var(--color-warn)"} size={148} />
           </div>
           <div className="mt-3 space-y-3">
             <div className="inset-well px-3.5 py-2.5 flex items-center justify-between">
@@ -231,18 +244,24 @@ export default function RenovacoesHub() {
         <Surface
           data-help="Receita perdida por mês|O churn ao longo do tempo. Um pico isolado é acidente; uma inclinação constante é problema estrutural de entrega ou de preço." delay={60} className="xl:col-span-6 p-6">
           <PanelHeader
-            eyebrow="Receita perdida por mês · 18 meses"
+            eyebrow={`Receita perdida por mês · ${churnLabels.length} meses · janela ${win.label.toLowerCase()}`}
             title="Evolução do churn"
             right={<Legend items={[{ label: "Receita perdida", color: "var(--color-down)" }]} />}
           />
           <AreaTrend
-            labels={d.months.slice(m - 17, m + 1)}
+            labels={churnLabels}
             series={[{ label: "Receita perdida", data: churnTrend, color: "var(--color-down)" }]}
+            marker={winMarker}
             height={228}
           />
+          {/* rate12m é anualizada de propósito — sem isso uma janela de um mês
+              devolveria um churn dez vezes menor que o de um ano e pareceria
+              melhora. Já revenue12m é a perda bruta da janela, sem anualizar:
+              ao lado de um rótulo "12m" o CEO leria um trimestre como se fosse
+              o ano inteiro, então o rótulo diz de que período ela vem. */}
           <div className="mt-4 pt-4 border-t border-line grid grid-cols-3 gap-4">
             <Stat label="Churn 12m" value={fmtPctAbs(ch.rate12m)} color="var(--color-down)" />
-            <Stat label="Receita perdida" value={fmtCompact(ch.revenue12m)} />
+            <Stat label={`Receita perdida · ${win.label.toLowerCase()}`} value={fmtCompact(ch.revenue12m)} />
             <Stat label="Ticket médio perdido" value={fmtCompact(ch.revenue12m / Math.max(1, ch.byReason.reduce((s, r) => s + r.count, 0)))} />
           </div>
         </Surface>
@@ -256,11 +275,14 @@ export default function RenovacoesHub() {
         <Surface
           data-help="Perfil que sai|Que tipo de cliente está saindo. Perder muitas contas pequenas custa menos que perder poucas grandes, e exige decisão diferente." delay={140} className="xl:col-span-3 p-6">
           <PanelHeader eyebrow="Perfil afetado" title="Segmento e porte" dense />
+          {/* o centro soma as fatias, que são da janela — "12m" fixo ali
+              contradizia o próprio donut. Usamos a contagem de meses, e não
+              win.label, porque o texto vive dentro de 158px de furo. */}
           <div className="flex justify-center mb-4">
             <Donut
               items={ch.bySegment.map((s, i) => ({ label: s.label, value: s.value, color: ["var(--color-down)", "var(--color-warn)", "var(--color-lime)", "var(--color-instituto)", "var(--color-up)"][i % 5] }))}
               size={158}
-              center={{ top: fmtCompact(ch.revenue12m), bottom: "perdido 12m" }}
+              center={{ top: fmtCompact(ch.revenue12m), bottom: `perdido ${win.months}m` }}
             />
           </div>
           <HBars items={ch.byPorte.map((p, i) => ({ label: p.label, value: p.value, color: ["var(--color-lime)", "var(--color-up)", "var(--color-instituto)"][i % 3] }))} showPct />
@@ -306,8 +328,11 @@ export default function RenovacoesHub() {
               series={[{
                 label: "Atual",
                 values: [
-                  Math.min(100, rr.rateRevenue),
-                  Math.min(100, rr.nrr - 20),
+                  /* Sem safra vencida, os dois eixos de renovação colapsam para
+                     zero: o radar é um índice composto e não tem como exibir
+                     "não medido" num vértice — zero ao menos não inventa saúde. */
+                  Math.min(100, rr.rateRevenue ?? 0),
+                  Math.min(100, (rr.nrr ?? 20) - 20),
                   Math.min(100, (rr.avgLeadDays / 120) * 100),
                   Math.min(100, 100 - (rr.avgCycleDays / 120) * 100),
                   Math.min(100, 100 - ch.rate12m * 4),

@@ -13,7 +13,7 @@ import { InsightCard, AlertRow } from "@/components/hubs/InsightCard";
 import { CashCounter } from "@/components/hubs/CashCounter";
 import { CashFlow13 } from "@/components/charts/CashFlow13";
 import { cashCoverage, cashFlow13 } from "@/lib/cash";
-import { arStats, headline, monthlyRevenue, scopeColor } from "@/lib/analytics";
+import { arStats, headline, monthlyRevenue, scopeColor, sumRange } from "@/lib/analytics";
 import { generateAlerts, generateInsights } from "@/lib/oracle";
 import { collectionPriority, creditRisk } from "@/lib/scoring";
 import { PRODUCT_MAP, UNIT_MAP } from "@/lib/data";
@@ -60,6 +60,16 @@ export default function CaixaHub() {
     for (const c of d.contracts) map.set(c.clientId, (map.get(c.clientId) ?? 0) + c.value);
     return map;
   }, [d]);
+
+  /* Títulos em aberto do escopo — a mesma população do valor exibido ao lado.
+     O card usava `d.ar.length`, a carteira inteira do dataset: em /caixa/distrito
+     ele qualificava o saldo de uma unidade com a contagem do grupo, incluindo
+     títulos já quitados. Denunciava-se sozinho ao trocar de unidade, porque o
+     número ao lado não mudava. */
+  const titulosAbertos = useMemo(
+    () => d.ar.filter((t) => (scope === "grupo" || t.unit === scope) && t.amount - t.received > 0).length,
+    [d, scope],
+  );
 
   const titles = useMemo(() => {
     const list = d.ar
@@ -124,9 +134,14 @@ export default function CaixaHub() {
     ) },
   ];
 
-  const flowLabels = d.months.slice(m - 11, m + 6 > d.months.length - 1 ? d.months.length : m + 6);
-  const expected = ar.expected.slice(m - 11, m - 11 + flowLabels.length);
-  const received = ar.received.slice(m - 11, m - 11 + flowLabels.length);
+  /* A série de faturado vs. recebido guarda no mínimo doze pontos de histórico:
+     com o filtro em "Mês" um único ponto não desenha curva nenhuma e a leitura
+     de descolamento entre as duas linhas — o motivo do gráfico existir — some.
+     Quem acompanha o filtro são os agregados abaixo do gráfico. */
+  const histFrom = Math.max(0, win.to - Math.max(12, win.months) + 1);
+  const flowLabels = d.months.slice(histFrom, m + 6 > d.months.length - 1 ? d.months.length : m + 6);
+  const expected = ar.expected.slice(histFrom, histFrom + flowLabels.length);
+  const received = ar.received.slice(histFrom, histFrom + flowLabels.length);
 
   const futureLabels = d.months.slice(m + 1, Math.min(d.months.length, m + 7));
   const futureValues = ar.expected.slice(m + 1, Math.min(ar.expected.length, m + 7));
@@ -207,7 +222,7 @@ export default function CaixaHub() {
       </Surface>
 
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-4">
-        <KpiCard label="Contas a receber" value={fmtCompact(ar.open)} deltaLabel={`${d.ar.length} títulos`} color={color} icon={<IconWallet />} />
+        <KpiCard label="Contas a receber" value={fmtCompact(ar.open)} deltaLabel={`${titulosAbertos} títulos em aberto`} color={color} icon={<IconWallet />} />
         <KpiCard label="Vencido" value={fmtCompact(ar.overdue)} deltaLabel={fmtPctAbs(ar.overdueRate) + " da carteira"} color="var(--color-down)" delay={50} icon={<IconAlert />} />
         <KpiCard label="DSO" value={`${Math.round(ar.dso)} d`} deltaLabel={`atraso médio ${Math.round(ar.avgDelay)} d`} color="var(--color-warn)" delay={100} icon={<IconClock />} />
         <KpiCard label="Provisão para perdas" value={fmtCompact(ar.provision)} deltaLabel={`recuperação ${fmtPctAbs(ar.recoveryRate)}`} color="#7FA524" delay={150} icon={<IconShield />} />
@@ -284,7 +299,7 @@ export default function CaixaHub() {
         <Surface
           data-help="Faturado contra recebido|A distância entre emitir a nota e ver o dinheiro. Quando as duas linhas se afastam, o resultado continua bonito no papel e o caixa aperta." delay={200} className="xl:col-span-7 p-6">
           <PanelHeader
-            eyebrow="Faturado vs. recebido"
+            eyebrow={`Faturado vs. recebido · totais em ${win.label.toLowerCase()}`}
             title="Fluxo de recebimentos"
             right={<Legend items={[{ label: "Previsto", color }, { label: "Realizado", color: "var(--color-up)" }]} />}
           />
@@ -295,12 +310,15 @@ export default function CaixaHub() {
               { label: "Realizado", data: received, color: "var(--color-up)", fill: false },
             ]}
             height={244}
-            marker={11}
+            marker={m - histFrom}
             showBars={false}
           />
           <div className="mt-4 pt-4 border-t border-line grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Stat label="Previsto 12m" value={fmtCompact(expected.slice(0, 12).reduce((s, v) => s + v, 0))} />
-            <Stat label="Realizado 12m" value={fmtCompact(received.slice(0, 12).reduce((s, v) => s + v, 0))} color="var(--color-up)" />
+            {/* Somar sobre a série desenhada devolvia sempre doze meses, mesmo com o
+                filtro em Mês — e o par previsto/realizado é justamente o que o CEO
+                confronta com a receita do período. Soma pela janela, não pelo gráfico. */}
+            <Stat label={`Previsto · ${win.label.toLowerCase()}`} value={fmtCompact(sumRange(ar.expected, win.from, win.to))} />
+            <Stat label={`Realizado · ${win.label.toLowerCase()}`} value={fmtCompact(sumRange(ar.received, win.from, win.to))} color="var(--color-up)" />
             <Stat label="Prazo médio de recebimento" value={`${Math.round(ar.dso)} d`} />
             <Stat label="Eficiência de cobrança" value={fmtPctAbs(ar.recoveryRate)} color={ar.recoveryRate > 75 ? "var(--color-up)" : "var(--color-warn)"} />
           </div>

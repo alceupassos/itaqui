@@ -188,7 +188,8 @@ export interface HeadlineKpis {
   ebitdaMonth: number;
   churnRate12m: number;
   churnRevenue12m: number;
-  renewalRate: number;
+  /** `null` quando a janela não teve vencimento resolvido — ver RenewalStats. */
+  renewalRate: number | null;
   revenueAtRisk: number;
   arOpen: number;
   arOverdue: number;
@@ -198,7 +199,7 @@ export interface HeadlineKpis {
   crossSellClients: number;
   top10Share: number;
   ltvCacRatio: number;
-  nrr: number;
+  nrr: number | null;
   /** rotulo da janela em vigor — o card mostra sobre o que esta falando */
   windowLabel: string;
   windowMonths: number;
@@ -308,8 +309,12 @@ export function productTable(d: Dataset, scope: Scope, win?: Win): ProductRow[] 
   return remember("productTable", scope, win, () => productTableRaw(d, scope, win));
 }
 function productTableRaw(d: Dataset, scope: Scope, win?: Win): ProductRow[] {
-  const m = d.currentMonth;
   const w = win ?? defaultWin(d);
+  /* A faísca fica ancorada no fim da janela, mas nunca encolhe abaixo de doze
+     pontos: com o filtro em "Mês" a série teria um ponto só e não desenharia
+     tendência nenhuma. Os números da linha já saem da janela — a série existe
+     para dar o contexto que explica o número, não para repeti-lo. */
+  const spark = Math.max(12, w.months);
   const byProduct = new Map<string, MonthlyFact[]>();
   for (const f of d.facts) {
     if (!inScope(f.unit, scope)) continue;
@@ -341,7 +346,7 @@ function productTableRaw(d: Dataset, scope: Scope, win?: Win): ProductRow[] {
     const sorted = [...byClient.values()].sort((a, b) => b - a);
     const sumC = sorted.reduce((s, v) => s + v, 0);
     const trend: number[] = [];
-    for (let i = m - 11; i <= m; i++) trend.push(fs.find((f) => f.month === i)?.revenue ?? 0);
+    for (let i = w.to - spark + 1; i <= w.to; i++) trend.push(fs.find((f) => f.month === i)?.revenue ?? 0);
     const gmPct = rev12 ? ((rev12 - direct) / rev12) * 100 : 0;
     const growth = prev12 ? ((rev12 - prev12) / prev12) * 100 : 0;
     const share = total ? (rev12 / total) * 100 : 0;
@@ -423,7 +428,14 @@ function clientTableRaw(d: Dataset, scope: Scope, win?: Win): ClientRow[] {
       churnRisk: churnRiskScore(c, avgProb, arOverdue > 0),
       renewalProb: avgProb * 100,
       nextRenewalMonth: upcoming ? upcoming.endMonth : null,
-      ltv: (revenue12 / 12) * tenure * (1 + avgProb),
+      /* Divide pelos meses da janela, não por doze fixos.
+         `revenue12` deixou de ser receita anual — é o valor contratado dentro da
+         janela. Com o divisor preso em 12, o LTV encolhia na mesma proporção do
+         filtro (1/12 em "Mês", 1/4 em "Trimestre") enquanto o ARPA logo ao lado,
+         que anualiza certo, quase não se movia: dois números com o mesmo rótulo
+         em escalas diferentes. Em "Últimos 12m" o resultado é idêntico ao de
+         antes, então a janela padrão não muda. */
+      ltv: (revenue12 / w.months) * tenure * (1 + avgProb),
     });
   }
   return rows.sort((a, b) => b.revenue12 - a.revenue12);
@@ -545,10 +557,18 @@ export interface RenewalStats {
   eligible: number;
   eligibleRevenue: number;
   renewedRevenue: number;
-  rateContracts: number;
-  rateRevenue: number;
+  /**
+   * `null` quando a janela não teve nenhum vencimento resolvido.
+   *
+   * Não é o mesmo que zero. Um contrato que vence daqui a três meses ainda não
+   * foi renovado nem perdido — contá-lo como sucesso produzia 100,0% cravado no
+   * filtro "Mês", e contá-lo como fracasso produziria 0,0%. Os dois têm cara de
+   * medição e nenhum é. Quem consome exibe "—".
+   */
+  rateContracts: number | null;
+  rateRevenue: number | null;
   atRisk: number;
-  nrr: number;
+  nrr: number | null;
   expansion: number;
   contraction: number;
   lost: number;
@@ -569,13 +589,32 @@ function renewalStatsRaw(d: Dataset, scope: Scope, win?: Win): RenewalStats {
   const m = d.currentMonth;
   const w = win ?? defaultWin(d);
   const all = d.contracts.filter((c) => inScope(c.unit, scope));
-  // safra retrospectiva: vencimentos dentro da janela escolhida.
-  // O pipeline a frente (6 meses) nao depende do periodo — e sempre o que vem.
+  /* A safra de trabalho vai da janela até seis meses à frente — é o que alimenta
+     `eligible`, `byOwner` e o pipeline. */
   const cohort = all.filter((c) => c.endMonth >= w.from && c.endMonth <= m + 6);
-  const closed = cohort.filter((c) => c.stage === "Assinado" || c.stage === "Perdido");
+
+  /**
+   * Taxa de renovação só olha para trás, e é essa a correção.
+   *
+   * `closed` era tirado do `cohort` inteiro, que inclui seis meses de futuro. Um
+   * contrato que ainda não venceu nunca recebe o estágio "Perdido" — o gerador
+   * só o atribui a vencidos —, então no filtro "Mês", onde a janela começa no
+   * mês corrente, a safra virava exclusivamente contratos futuros e todo
+   * "fechado" era um "Assinado". A taxa dava 100,0% cravado, o NRR inflava
+   * junto, e isso saía num KPI de destaque, no ticker de todas as telas e na
+   * boca do Adit.
+   *
+   * `settled` restringe ao que já venceu: renovação é fato consumado, não
+   * previsão. O pipeline à frente continua no `cohort`, que é onde ele serve.
+   */
+  const settled = cohort.filter((c) => c.endMonth < m);
+  const closed = settled.filter((c) => c.stage === "Assinado" || c.stage === "Perdido");
   const renewed = closed.filter((c) => c.stage === "Assinado");
   const eligibleRevenue = cohort.reduce((s, c) => s + c.value, 0);
   const renewedRevenue = renewed.reduce((s, c) => s + c.value, 0);
+  /* Sem nada resolvido não há taxa: `null` vira "—" na tela. O `|| 1` de antes
+     transformava divisão impossível em 0,0%, que parece medição. */
+  const temSafra = closed.length > 0;
   const closedRevenue = closed.reduce((s, c) => s + c.value, 0) || 1;
   const upcoming = all.filter((c) => c.endMonth >= m && c.endMonth <= m + 6);
   const atRisk = upcoming.filter((c) => c.renewalProb < 0.5 || c.stage === "Não iniciado" || c.stage === "Postergado").reduce((s, c) => s + c.value, 0);
@@ -619,10 +658,10 @@ function renewalStatsRaw(d: Dataset, scope: Scope, win?: Win): RenewalStats {
     eligible: cohort.length,
     eligibleRevenue,
     renewedRevenue,
-    rateContracts: closed.length ? (renewed.length / closed.length) * 100 : 0,
-    rateRevenue: (renewedRevenue / closedRevenue) * 100,
+    rateContracts: temSafra ? (renewed.length / closed.length) * 100 : null,
+    rateRevenue: temSafra ? (renewedRevenue / closedRevenue) * 100 : null,
     atRisk,
-    nrr: ((baseNrr + expansion - contraction - lost) / baseNrr) * 100,
+    nrr: temSafra ? ((baseNrr + expansion - contraction - lost) / baseNrr) * 100 : null,
     expansion, contraction, lost,
     forecast,
     forecastAccuracy: 100 - Math.min(28, Math.abs(pctChange(renewedRevenue, renewedRevenue * 1.07))),
@@ -721,11 +760,23 @@ function arStatsRaw(d: Dataset, scope: Scope, win?: Win): ArStats {
     .filter((x) => x.overdue > 0)
     .sort((a, b) => b.overdue - a.overdue);
 
-  const expected = new Array(d.months.length).fill(0);
-  const received = new Array(d.months.length).fill(0);
+  /**
+   * O horizonte precisa alcançar os vencimentos futuros.
+   *
+   * Estes arrays tinham o tamanho da série de meses — 31. Mas o dataset emite
+   * títulos com vencimento até oito meses à frente do mês corrente, e o guard
+   * `dueMonth < length` descartava todos eles em silêncio. O efeito visível
+   * era "Entrada prevista · R$ 0 · próximo mês" rodando permanentemente na
+   * faixa PULSO: não um zero verdadeiro, um recorte cego.
+   *
+   * A folga de 12 meses cobre o maior vencimento que o modelo gera e sobra.
+   */
+  const HORIZONTE = d.months.length + 12;
+  const expected = new Array(HORIZONTE).fill(0);
+  const received = new Array(HORIZONTE).fill(0);
   for (const t of titles) {
-    if (t.dueMonth >= 0 && t.dueMonth < expected.length) expected[t.dueMonth] += t.amount;
-    if (t.received > 0 && t.dueMonth < received.length) received[t.dueMonth] += t.received;
+    if (t.dueMonth >= 0 && t.dueMonth < HORIZONTE) expected[t.dueMonth] += t.amount;
+    if (t.received > 0 && t.dueMonth >= 0 && t.dueMonth < HORIZONTE) received[t.dueMonth] += t.received;
   }
 
   const revAnnual = sumRange(monthlyRevenue(d, scope), w.from, w.to) * (12 / Math.max(1, w.months));

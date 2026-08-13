@@ -13,6 +13,25 @@ EMAIL="${CERT_EMAIL:-contato@strategypartners.com.br}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO_ROOT="$(cd "$ROOT/.." && pwd)"
 
+# Env de produção, validado antes de qualquer coisa acontecer no servidor.
+#
+# Este bloco existe porque o envio do .env.local era condicional e silencioso:
+# sem o arquivo, o deploy seguia até o fim e anunciava sucesso. O site subia,
+# respondia 200, e estava errado — sem AUTH_SECRET o middleware recusa tudo com
+# 503, e sem OPENAI_API_KEY a voz devolve o mesmo erro genérico de sempre, que
+# é indistinguível de qualquer outra falha. Falha de configuração precisa
+# parecer falha de configuração, e precisa parecer antes de mexer em produção.
+if [[ ! -f "${ROOT}/.env.local" ]]; then
+  echo "ERRO: ${ROOT}/.env.local não existe. O deploy não cria um: veja .env.example." >&2
+  exit 1
+fi
+for k in AUTH_SECRET AUTH_USERS OPENAI_API_KEY; do
+  if ! grep -qE "^${k}=.+" "${ROOT}/.env.local"; then
+    echo "ERRO: ${k} ausente ou vazia em ${ROOT}/.env.local." >&2
+    exit 1
+  fi
+done
+
 remote() {
   if [[ -n "${SSHPASS:-${SSHPWD:-}}" ]]; then
     export SSHPASS="${SSHPASS:-$SSHPWD}"
@@ -63,17 +82,15 @@ REMOTE
 echo "==> Enviando código"
 rsync_to "${ROOT}/" "${REMOTE_DIR}/cockpit-itaqui/"
 
-# Env de produção (AUTH + Oráculo)
-if [[ -f "${ROOT}/.env.local" ]]; then
-  echo "==> Enviando .env.local"
-  if [[ -n "${SSHPASS:-${SSHPWD:-}}" ]]; then
-    export SSHPASS="${SSHPASS:-$SSHPWD}"
-    sshpass -e scp -o StrictHostKeyChecking=accept-new \
-      -o PreferredAuthentications=password -o PubkeyAuthentication=no \
-      "${ROOT}/.env.local" "${USER}@${HOST}:${REMOTE_DIR}/cockpit-itaqui/.env.local"
-  else
-    scp -o StrictHostKeyChecking=accept-new "${ROOT}/.env.local" "${USER}@${HOST}:${REMOTE_DIR}/cockpit-itaqui/.env.local"
-  fi
+# Env de produção (AUTH + voz + Oráculo). Já validado lá em cima.
+echo "==> Enviando .env.local"
+if [[ -n "${SSHPASS:-${SSHPWD:-}}" ]]; then
+  export SSHPASS="${SSHPASS:-$SSHPWD}"
+  sshpass -e scp -o StrictHostKeyChecking=accept-new \
+    -o PreferredAuthentications=password -o PubkeyAuthentication=no \
+    "${ROOT}/.env.local" "${USER}@${HOST}:${REMOTE_DIR}/cockpit-itaqui/.env.local"
+else
+  scp -o StrictHostKeyChecking=accept-new "${ROOT}/.env.local" "${USER}@${HOST}:${REMOTE_DIR}/cockpit-itaqui/.env.local"
 fi
 
 echo "==> Build + nginx + PM2 + SSL"
@@ -87,8 +104,8 @@ EMAIL="${EMAIL}"
 HOST_IP="${HOST}"
 
 cd "\$REMOTE_DIR/cockpit-itaqui"
+rm -rf node_modules .next
 npm ci
-rm -rf .next
 npm run build
 
 cp deploy/ecosystem.config.cjs "\$REMOTE_DIR/ecosystem.config.cjs"
@@ -117,6 +134,12 @@ pm2 list | grep itaqui || true
 ss -tlnp | grep "\$PORT" || true
 curl -sS -o /dev/null -w "local:%{http_code}\\n" "http://127.0.0.1:\${PORT}/" || true
 curl -sS -o /dev/null -w "http80:%{http_code}\\n" -H "Host: \${DOMAIN}" "http://127.0.0.1/" || true
+# A voz subiu? 401 é o esperado — a rota existe e o portão de sessão a protege.
+# 404 significa build velho, com a rota faltando, e é exatamente o cenário que o
+# próprio VoiceLive antecipa por escrito ao pedir um novo deploy.
+curl -sS -o /dev/null -w "session:%{http_code}\\n" -X POST "http://127.0.0.1:\${PORT}/api/voice/session" || true
+grep -qE '^OPENAI_API_KEY=.+' "\$REMOTE_DIR/cockpit-itaqui/.env.local" \\
+  && echo "voz:env-ok" || echo "voz:AVISO-sem-OPENAI_API_KEY"
 ls "/etc/letsencrypt/live/\${DOMAIN}" 2>/dev/null || echo "CERT_PENDING"
 echo "DEPLOY_DONE"
 REMOTE

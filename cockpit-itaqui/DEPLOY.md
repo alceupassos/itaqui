@@ -102,28 +102,84 @@ perguntado sobre si, responde **Strategy.Ar5.28v, criado pela Strategy Partners*
 e nunca cita fornecedor: o filtro de identidade troca qualquer nome de provedor
 ou modelo por esse, na resposta escrita **e** no que a voz fala.
 
-O botão de microfone fica no console do Oráculo. O fluxo:
+São **duas** portas de entrada por voz, em lugares diferentes e com naturezas
+diferentes. Elas usam a mesma chave e a mesma voz, mas não são a mesma coisa.
+
+### Conversa em tempo real — ícone de onda ao lado da busca, em todas as telas
+
+```
+microfone ⇄ WebRTC direto com o serviço de voz
+                  ↓ ferramentas
+          motor do cockpit (números) · troca de tela (navegação)
+```
+
+O áudio trafega direto entre o navegador e o serviço. O servidor entra **uma vez**,
+no começo, para trocar a chave da conta por um segredo de vida curta, e sai — a
+chave permanente nunca chega ao navegador. Dá para interromper, trocar de assunto,
+mandar abrir uma tela ("abre a receita do IT Forum") e a conversa **sobrevive à
+troca de tela**. `Esc` encerra.
+
+Os números vêm sempre da ferramenta `consultar_cockpit`, que chama o motor local:
+as instruções da sessão proíbem responder dado sem consultá-la.
+
+### Pergunta falada — botão no console do Oráculo
 
 ```
 microfone → transcrição no próprio navegador → motor do cockpit → síntese → alto-falante
 ```
+
+Aqui o microfone **dita a pergunta**: o texto cai no campo de busca e a resposta
+é falada. Turno a turno, sem canal aberto.
 
 A transcrição usa a API nativa do navegador, não um serviço externo. Isso importa
 por três motivos: é instantânea, não custa por minuto, e **a voz do CEO não sai da
 máquina dele** — só o texto da pergunta trafega. Funciona em Chrome, Edge e Safari;
 em navegador sem suporte o botão simplesmente não aparece.
 
-A síntese usa `gpt-4o-mini-tts` com a voz `onyx` — masculina e grave — a 0,96 da
-velocidade, com instrução de tom sóbrio e pausa depois de números. A chave já está
-no `.env.local`:
+Nos dois caminhos a síntese usa `gpt-4o-mini-tts` com a voz `cedar` — masculina,
+do catálogo novo — **sem** ajuste de velocidade. Forçar velocidade estica o áudio
+depois de pronto e é o que mais devolve som robótico: o ritmo vem da instrução de
+persona, não de pós-processamento. A chave é uma só, para as duas coisas:
 
 ```
 OPENAI_API_KEY=sk-proj-...
 ```
 
-**Leve essa linha para o `.env.local` do servidor também**, senão o botão aparece
-e falha na primeira tentativa. Se a síntese falhar, a resposta escrita continua
-na tela — voz é conforto, não função.
+**Ela precisa estar no `.env.local` do servidor.** O `deploy.sh` agora recusa
+subir sem ela, junto com `AUTH_SECRET` e `AUTH_USERS` — antes o deploy seguia
+calado e o problema só aparecia no primeiro clique.
+
+Se a síntese falhar, a resposta escrita continua na tela — voz é conforto, não
+função.
+
+### Quando a voz falha
+
+Na tela toda falha é igual e silenciosa, de propósito: cota, faturamento e nome de
+fornecedor nunca aparecem para o usuário. A causa se lê em dois lugares:
+
+```bash
+# estado atual, no navegador já logado
+https://itaqui.strategypartners.com.br/api/voice/health
+# → {"tts":"ok","realtime":"ok","narrativa":"ok"}
+
+# histórico
+pm2 logs itaqui --lines 100 | grep '\[voz\]'
+# → [voz] speak status=429 codigo=insufficient_quota motivo=sem-cota ms=812
+```
+
+`sem-cota` é conta sem crédito · `sem-chave` é `OPENAI_API_KEY` ausente ou
+inválida · `falha` é rede ou instabilidade do fornecedor.
+
+Para confirmar saldo direto na fonte — o teste de TTS vale para a conta inteira,
+porque abrir sessão de tempo real é gratuito e responde 200 mesmo sem crédito:
+
+```bash
+set -a; . ./.env.local; set +a
+curl -sS -o /dev/null -w 'TTS=%{http_code}\n' https://api.openai.com/v1/audio/speech \
+  -H "Authorization: Bearer $OPENAI_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"model":"gpt-4o-mini-tts","voice":"cedar","input":"teste","response_format":"mp3"}'
+# 200 = com saldo · 429 = zerada
+```
 
 ## 5. Verificação depois do deploy
 
@@ -131,6 +187,10 @@ na tela — voz é conforto, não função.
 pm2 list | grep itaqui
 curl -sI https://itaqui.strategypartners.com.br | head -1
 ```
+
+O `deploy.sh` já imprime `session:401` no bloco de status. **401 é o resultado
+certo**: a rota de voz existe e o portão de sessão a protege. `404` significa
+build velho, sem a rota — refaça o deploy.
 
 Na tela, confira:
 
