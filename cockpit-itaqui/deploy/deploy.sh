@@ -43,6 +43,13 @@ remote() {
   fi
 }
 
+# O que NÃO atravessa para produção.
+#
+# `.env2` é o motivo desta lista existir: ele guarda chaves de outros provedores
+# (sem relação com o cockpit) em texto puro, e o rsync o levava junto por não
+# estar excluído — credencial que não é usada no servidor não tem por que estar
+# nele. `auth-users.txt` vai de propósito: `lib/auth/store.ts` lê o diretório de
+# usuários do disco, em `process.cwd()`, e sem ele ninguém entra.
 rsync_to() {
   local src="$1" dest="$2"
   if [[ -n "${SSHPASS:-${SSHPWD:-}}" ]]; then
@@ -53,6 +60,8 @@ rsync_to() {
       --exclude '*.pdf' --exclude '*.docx' --exclude 'qr-*.png' \
       --exclude descobertas_CAIO.md --exclude discovery-essencial.md \
       --exclude onde-esta-cada-informacao.md --exclude SEGURANCA.md \
+      --exclude .env2 --exclude .DS_Store \
+      --exclude .claude --exclude .codex --exclude .cursor --exclude .impeccable \
       "$src" "${USER}@${HOST}:${dest}"
   else
     rsync -az --delete \
@@ -61,6 +70,8 @@ rsync_to() {
       --exclude '*.pdf' --exclude '*.docx' --exclude 'qr-*.png' \
       --exclude descobertas_CAIO.md --exclude discovery-essencial.md \
       --exclude onde-esta-cada-informacao.md --exclude SEGURANCA.md \
+      --exclude .env2 --exclude .DS_Store \
+      --exclude .claude --exclude .codex --exclude .cursor --exclude .impeccable \
       "$src" "${USER}@${HOST}:${dest}"
   fi
 }
